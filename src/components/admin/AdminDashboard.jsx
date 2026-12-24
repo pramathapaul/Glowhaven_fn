@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
-import { API_URL } from '../../api/config'
+import { apiRequest } from '../../api/http'
 import AdminInvoiceUpload from './AdminInvoiceUpload'
+import PaginationControls from '../common/PaginationControls'
 
 const AdminDashboard = () => {
   const { user } = useAuth()
@@ -10,31 +11,30 @@ const AdminDashboard = () => {
   const [loading, setLoading] = useState(true)
   const [counts, setCounts] = useState({})
   const [selectedStatus, setSelectedStatus] = useState('all')
+  const [page, setPage] = useState(1)
+  const [pagination, setPagination] = useState(null)
   const [updatingOrderId, setUpdatingOrderId] = useState(null)
   const [showInvoiceModal, setShowInvoiceModal] = useState(false)
   const [selectedOrder, setSelectedOrder] = useState(null)
 
   useEffect(() => {
     fetchOrders()
-  }, [selectedStatus])
+  }, [selectedStatus, page])
 
   const fetchOrders = async () => {
     setLoading(true)
     try {
-      const token = localStorage.getItem('glowHavenToken')
-      const url = selectedStatus === 'all'
-        ? `${API_URL}/orders/admin/all`
-        : `${API_URL}/orders/admin/all?status=${selectedStatus}`
-
-      const response = await fetch(url, {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      })
-      const data = await response.json()
+      const query = new URLSearchParams({ page: String(page), limit: '20' })
+      if (selectedStatus !== 'all') query.set('status', selectedStatus)
+      const data = await apiRequest(`/orders/admin/all?${query}`)
 
       if (data.success) {
+        if (page > 1 && data.data.length === 0 && data.pagination?.pages > 0) {
+          setPage(data.pagination.pages)
+          return
+        }
         setOrders(data.data)
+        setPagination(data.pagination || null)
         setCounts(data.counts || {})
       }
     } catch (error) {
@@ -44,19 +44,23 @@ const AdminDashboard = () => {
     }
   }
 
+  const selectStatus = (status) => {
+    setSelectedStatus(status)
+    setPage(1)
+  }
+
+  const goToPage = (nextPage) => {
+    setPage(nextPage)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
   const handleStatusChange = async (orderId, newStatus) => {
     setUpdatingOrderId(orderId)
     try {
-      const token = localStorage.getItem('glowHavenToken')
-      const response = await fetch(`${API_URL}/orders/${orderId}/status`, {
+      const data = await apiRequest(`/orders/${orderId}/status`, {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ status: newStatus })
+        body: { status: newStatus }
       })
-      const data = await response.json()
 
       if (data.success) {
         fetchOrders()
@@ -71,16 +75,10 @@ const AdminDashboard = () => {
   const handlePaymentStatusChange = async (orderId, newPaymentStatus) => {
     setUpdatingOrderId(orderId)
     try {
-      const token = localStorage.getItem('glowHavenToken')
-      const response = await fetch(`${API_URL}/orders/${orderId}/payment`, {
+      const data = await apiRequest(`/orders/${orderId}/payment`, {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ paymentStatus: newPaymentStatus })
+        body: { paymentStatus: newPaymentStatus }
       })
-      const data = await response.json()
 
       if (data.success) {
         fetchOrders()
@@ -150,26 +148,26 @@ const AdminDashboard = () => {
 
   return (
     <div className="max-w-container-max mx-auto px-margin-mobile md:px-margin-desktop pt-32 pb-stack-xl">
-      <div className="flex justify-between items-center mb-8">
-        <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
+        <div className="flex items-center gap-4 min-w-0">
           <img
             src="/logo.png"
             alt="Glow Haven Logo"
-            className="h-20 w-auto object-contain"
+            className="h-16 sm:h-20 w-auto object-contain flex-shrink-0"
             onError={(e) => {
               e.target.style.display = 'none'
             }}
           />
-          <div>
-            <h1 className="font-playfair text-headline-md">Admin Dashboard</h1>
-            <p className="text-on-surface-variant">Manage orders, invoices, and store performance.</p>
+          <div className="min-w-0">
+            <h1 className="font-playfair text-headline-sm sm:text-headline-md">Admin Dashboard</h1>
+            <p className="text-on-surface-variant text-sm sm:text-base">Manage orders, invoices, and store performance.</p>
           </div>
         </div>
-        <div className="flex items-center gap-3">
-          <Link to="/admin/promos" className="border border-primary text-primary px-6 py-2 rounded-full font-label-caps text-label-caps hover:bg-primary hover:text-on-primary transition-colors">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full sm:w-auto">
+          <Link to="/admin/promos" className="flex-1 sm:flex-none text-center border border-primary text-primary px-4 sm:px-6 py-2 rounded-full font-label-caps text-label-caps hover:bg-primary hover:text-on-primary transition-colors whitespace-nowrap">
             Promo Codes
           </Link>
-          <Link to="/admin/products" className="bg-primary text-on-primary px-6 py-2 rounded-full font-label-caps text-label-caps hover:bg-on-background transition-colors">
+          <Link to="/admin/products" className="flex-1 sm:flex-none text-center bg-primary text-on-primary px-4 sm:px-6 py-2 rounded-full font-label-caps text-label-caps hover:bg-on-background transition-colors whitespace-nowrap">
             Manage Products
           </Link>
         </div>
@@ -200,7 +198,7 @@ const AdminDashboard = () => {
           <h4 className="font-playfair text-headline-sm">All Orders</h4>
           <div className="flex gap-2 flex-wrap">
             <button
-              onClick={() => setSelectedStatus('all')}
+              onClick={() => selectStatus('all')}
               className={`px-3 py-1 rounded-full text-xs font-bold transition-colors ${selectedStatus === 'all' ? 'bg-primary text-white' : 'bg-surface-container text-on-surface-variant hover:bg-primary-container'
                 }`}
             >
@@ -209,7 +207,7 @@ const AdminDashboard = () => {
             {statusOptions.map(status => (
               <button
                 key={status}
-                onClick={() => setSelectedStatus(status)}
+                onClick={() => selectStatus(status)}
                 className={`px-3 py-1 rounded-full text-xs font-bold transition-colors ${selectedStatus === status ? 'bg-primary text-white' : 'bg-surface-container text-on-surface-variant hover:bg-primary-container'
                   }`}
               >
@@ -308,6 +306,7 @@ const AdminDashboard = () => {
           )}
         </div>
       </div>
+      <PaginationControls pagination={pagination} onPageChange={goToPage} />
 
       {/* Invoice Upload Modal */}
       {showInvoiceModal && selectedOrder && (

@@ -1,6 +1,6 @@
 import React from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useCart } from '../../contexts/CartContext'
+import { useCart, getCartItemKey } from '../../contexts/CartContext'
 import { useAuth } from '../../contexts/AuthContext'
 
 const Cart = () => {
@@ -22,7 +22,7 @@ const Cart = () => {
         <span className="material-symbols-outlined text-6xl text-outline">shopping_bag</span>
         <h2 className="font-playfair text-headline-md mt-4">Your bag is empty</h2>
         <p className="text-on-surface-variant mt-2">Discover our collection and find your glow.</p>
-        <Link to="/shop" className="inline-block mt-6 bg-primary text-on-primary px-8 py-3 rounded-full font-label-caps text-label-caps hover:bg-on-background transition-colors">
+        <Link to="/cosmetics" className="inline-block mt-6 bg-primary text-on-primary px-8 py-3 rounded-full font-label-caps text-label-caps hover:bg-on-background transition-colors">
           Start Shopping
         </Link>
       </div>
@@ -41,37 +41,55 @@ const Cart = () => {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-gutter">
         {/* Cart Items */}
         <div className="lg:col-span-2 space-y-4">
-          {items.map((item) => (
-            <div key={item.id} className="flex gap-4 bg-surface-container-lowest p-4 rounded-2xl shadow-sm">
-              <div className="w-24 h-24 rounded-lg overflow-hidden flex-shrink-0 bg-secondary-container">
-                <img className="w-full h-full object-cover" src={item.img} alt={item.name} />
-              </div>
-              <div className="flex-1">
-                <div className="flex justify-between">
-                  <h3 className="font-playfair text-headline-sm text-sm">{item.name}</h3>
-                  <button onClick={() => removeItem(item.id)} className="text-outline hover:text-error transition-colors">
-                    <span className="material-symbols-outlined text-sm">close</span>
-                  </button>
+          {items.map((item) => {
+            const uniqueKey = getCartItemKey(item)
+            return (
+              <div key={uniqueKey} className="flex gap-4 bg-surface-container-lowest p-4 rounded-2xl shadow-sm">
+                <div className="w-24 h-24 rounded-lg overflow-hidden flex-shrink-0 bg-secondary-container">
+                  <img className="w-full h-full object-cover" src={item.img} alt={item.name} />
                 </div>
-                <p className="text-primary font-semibold mt-1">${item.price.toFixed(2)}</p>
-                <div className="flex items-center gap-3 mt-2">
-                  <button 
-                    onClick={() => updateQuantity(item.id, item.quantity - 1)}
-                    className="w-8 h-8 rounded-full border border-outline-variant flex items-center justify-center hover:border-primary transition-colors"
-                  >
-                    <span className="material-symbols-outlined text-sm">remove</span>
-                  </button>
-                  <span className="font-body-md">{item.quantity}</span>
-                  <button 
-                    onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                    className="w-8 h-8 rounded-full border border-outline-variant flex items-center justify-center hover:border-primary transition-colors"
-                  >
-                    <span className="material-symbols-outlined text-sm">add</span>
-                  </button>
+                <div className="flex-1">
+                  <div className="flex justify-between">
+                    <div>
+                      <h3 className="font-playfair text-headline-sm text-sm">{item.name}</h3>
+                      {item.color && (
+                        <div className="flex items-center gap-2 mt-1 flex-wrap">
+                          <div
+                            className="w-4 h-4 rounded-full border border-outline-variant"
+                            style={{ backgroundColor: item.color.hex }}
+                          />
+                          <span className="text-xs text-on-surface-variant">{item.color.name}</span>
+                          <span className="text-xs text-outline font-mono">{item.color.hex}</span>
+                          {item.color.colorId && (
+                            <span className="text-[10px] text-outline font-mono">ID: {item.color.colorId}</span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    <button onClick={() => removeItem(uniqueKey)} className="text-outline hover:text-error transition-colors">
+                      <span className="material-symbols-outlined text-sm">close</span>
+                    </button>
+                  </div>
+                  <p className="text-primary font-semibold mt-1">${item.price.toFixed(2)}</p>
+                  <div className="flex items-center gap-3 mt-2">
+                    <button 
+                      onClick={() => updateQuantity(uniqueKey, item.quantity - 1)}
+                      className="w-8 h-8 rounded-full border border-outline-variant flex items-center justify-center hover:border-primary transition-colors"
+                    >
+                      <span className="material-symbols-outlined text-sm">remove</span>
+                    </button>
+                    <span className="font-body-md">{item.quantity}</span>
+                    <button 
+                      onClick={() => updateQuantity(uniqueKey, item.quantity + 1)}
+                      className="w-8 h-8 rounded-full border border-outline-variant flex items-center justify-center hover:border-primary transition-colors"
+                    >
+                      <span className="material-symbols-outlined text-sm">add</span>
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
 
         {/* Order Summary */}
@@ -113,7 +131,7 @@ const Cart = () => {
             >
               Clear Bag
             </button>
-            <Link to="/shop" className="block text-center mt-4 text-primary font-label-caps text-label-caps hover:underline">
+            <Link to="/cosmetics" className="block text-center mt-4 text-primary font-label-caps text-label-caps hover:underline">
               Continue Shopping
             </Link>
           </div>

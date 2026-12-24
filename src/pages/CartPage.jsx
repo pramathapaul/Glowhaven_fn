@@ -1,6 +1,6 @@
 import React from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useCart } from '../contexts/CartContext'
+import { useCart, getCartItemKey } from '../contexts/CartContext'
 import { useAuth } from '../contexts/AuthContext'
 
 const CartPage = () => {
@@ -16,18 +16,7 @@ const CartPage = () => {
     }
   }
 
-  // Get unique key for each item
-  const getItemKey = (item) => {
-    return item.color ? `${item.id}-${item.color.hex}` : `${item.id}`
-  }
-
-  // Get display name for cart item
-  const getDisplayName = (item) => {
-    if (item.color) {
-      return `${item.name} (${item.color.name})`
-    }
-    return item.name
-  }
+  const getItemKey = (item) => getCartItemKey(item)
 
   if (items.length === 0) {
     return (
@@ -35,7 +24,7 @@ const CartPage = () => {
         <span className="material-symbols-outlined text-6xl text-outline">shopping_bag</span>
         <h2 className="font-playfair text-headline-md mt-4">Your bag is empty</h2>
         <p className="text-on-surface-variant mt-2">Discover our collection and find your glow.</p>
-        <Link to="/shop" className="inline-block mt-6 bg-primary text-on-primary px-8 py-3 rounded-full font-label-caps text-label-caps hover:bg-on-background transition-colors">
+        <Link to="/cosmetics" className="inline-block mt-6 bg-primary text-on-primary px-8 py-3 rounded-full font-label-caps text-label-caps hover:bg-on-background transition-colors">
           Start Shopping
         </Link>
       </div>
@@ -64,14 +53,25 @@ const CartPage = () => {
                 <div className="flex-1">
                   <div className="flex justify-between">
                     <div>
-                      <h3 className="font-playfair text-headline-sm text-sm">{getDisplayName(item)}</h3>
+                      <h3 className="font-playfair text-headline-sm text-sm">
+                        <Link
+                          to={`/product/${item.id}`}
+                          className="hover:text-primary hover:underline transition-colors"
+                        >
+                          {item.name}
+                        </Link>
+                      </h3>
                       {item.color && (
-                        <div className="flex items-center gap-2 mt-1">
-                          <div 
+                        <div className="flex items-center gap-2 mt-1 flex-wrap">
+                          <div
                             className="w-4 h-4 rounded-full border border-outline-variant"
                             style={{ backgroundColor: item.color.hex }}
                           />
                           <span className="text-xs text-on-surface-variant">{item.color.name}</span>
+                          <span className="text-xs text-outline font-mono">{item.color.hex}</span>
+                          {item.color.colorId && (
+                            <span className="text-[10px] text-outline font-mono">ID: {item.color.colorId}</span>
+                          )}
                         </div>
                       )}
                     </div>
@@ -142,7 +142,7 @@ const CartPage = () => {
             >
               Clear Bag
             </button>
-            <Link to="/shop" className="block text-center mt-4 text-primary font-label-caps text-label-caps hover:underline">
+            <Link to="/cosmetics" className="block text-center mt-4 text-primary font-label-caps text-label-caps hover:underline">
               Continue Shopping
             </Link>
           </div>

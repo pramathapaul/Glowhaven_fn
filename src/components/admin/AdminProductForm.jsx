@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react'
+import { CATEGORIES_BY_DEPARTMENT, DEPARTMENTS, getProductDepartment } from '../../constants/categories'
 
 const AdminProductForm = ({ product, onSave, onCancel, isEditing }) => {
   const [formData, setFormData] = useState({
     name: '',
+    department: 'cosmetics',
     category: '',
     subcategory: '',
     sku: '',
@@ -21,22 +23,24 @@ const AdminProductForm = ({ product, onSave, onCancel, isEditing }) => {
   const [errors, setErrors] = useState({})
   const [loading, setLoading] = useState(false)
   const [newImage, setNewImage] = useState('')
-  const [newColor, setNewColor] = useState({ 
-    name: '', 
-    hex: '#000000', 
-    img: '', 
-    stock: '', 
-    sku: '' 
+  const [newColor, setNewColor] = useState({
+    colorId: '',
+    name: '',
+    hex: '#000000',
+    img: '',
+    stock: '',
+    sku: ''
   })
   const [colorPreview, setColorPreview] = useState(null)
 
-  const categories = ['Serums', 'Moisturizers', 'Cleansers', 'Masks', 'Toners', 'Eye Care', 'Sun Care', 'Lipsticks', 'Nail Polish', 'Makeup', 'Accessories', 'Fragrance', 'Body Wash']
+  const categories = CATEGORIES_BY_DEPARTMENT[formData.department] || CATEGORIES_BY_DEPARTMENT.cosmetics
   const tags = ['NEW IN', 'BEST SELLER', 'VEGAN', 'LIMITED EDITION', 'SALE', '']
 
   useEffect(() => {
     if (product) {
       setFormData({
         name: product.name || '',
+        department: getProductDepartment(product),
         category: product.category || '',
         subcategory: product.subcategory || '',
         sku: product.sku || '',
@@ -47,7 +51,10 @@ const AdminProductForm = ({ product, onSave, onCancel, isEditing }) => {
         img: product.img || '',
         images: product.images || [],
         hasColors: product.hasColors || false,
-        colors: product.colors || [],
+        colors: (product.colors || []).map((color) => ({
+          ...color,
+          colorId: color.colorId || (color._id ? String(color._id) : '')
+        })),
         stock: product.stock || '',
         tag: product.tag || '',
         isActive: product.isActive !== undefined ? product.isActive : true
@@ -57,6 +64,15 @@ const AdminProductForm = ({ product, onSave, onCancel, isEditing }) => {
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target
+    if (name === 'department') {
+      setFormData(prev => ({
+        ...prev,
+        department: value,
+        category: ''
+      }))
+      setErrors(prev => ({ ...prev, department: '', category: '' }))
+      return
+    }
     setFormData(prev => ({
       ...prev,
       [name]: type === 'checkbox' ? checked : value
@@ -69,9 +85,20 @@ const AdminProductForm = ({ product, onSave, onCancel, isEditing }) => {
   const handleColorChange = (e) => {
     const { name, value } = e.target
     setNewColor(prev => ({ ...prev, [name]: value }))
-    
+
     if (name === 'hex') {
       setColorPreview(value)
+    }
+
+    const errorKey = {
+      colorId: 'colorId',
+      name: 'colorName',
+      hex: 'colorHex',
+      img: 'colorImg'
+    }[name]
+
+    if (errorKey && errors[errorKey]) {
+      setErrors(prev => ({ ...prev, [errorKey]: '' }))
     }
   }
 
@@ -123,9 +150,15 @@ const AdminProductForm = ({ product, onSave, onCancel, isEditing }) => {
   // Color management functions
   const addColor = () => {
     const newErrors = {}
-    if (!newColor.name) newErrors.colorName = 'Color name is required'
+    const colorId = newColor.colorId.trim()
+    if (!colorId) {
+      newErrors.colorId = 'Color ID is required'
+    } else if (formData.colors.some((color) => String(color.colorId || '').trim().toLowerCase() === colorId.toLowerCase())) {
+      newErrors.colorId = 'This Color ID is already used'
+    }
+    if (!newColor.name.trim()) newErrors.colorName = 'Color name is required'
     if (!newColor.hex) newErrors.colorHex = 'Hex code is required'
-    if (!newColor.img) newErrors.colorImg = 'Color image is required'
+    if (!newColor.img.trim()) newErrors.colorImg = 'Color image is required'
     
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors)
@@ -134,14 +167,17 @@ const AdminProductForm = ({ product, onSave, onCancel, isEditing }) => {
 
     setFormData(prev => ({
       ...prev,
-      colors: [...prev.colors, { 
-        ...newColor, 
+      colors: [...prev.colors, {
+        ...newColor,
+        colorId,
+        name: newColor.name.trim(),
+        img: newColor.img.trim(),
         mrp: parseFloat(prev.mrp) || 0,
         price: parseFloat(prev.price) || 0,
-        stock: parseInt(newColor.stock) || 0 
+        stock: parseInt(newColor.stock) || 0
       }]
     }))
-    setNewColor({ name: '', hex: '#000000', img: '', stock: '', sku: '' })
+    setNewColor({ colorId: '', name: '', hex: '#000000', img: '', stock: '', sku: '' })
     setColorPreview(null)
     setErrors({})
   }
@@ -166,6 +202,7 @@ const AdminProductForm = ({ product, onSave, onCancel, isEditing }) => {
     const newErrors = {}
     if (!formData.name) newErrors.name = 'Product name is required'
     if (!formData.category) newErrors.category = 'Category is required'
+    else if (!categories.includes(formData.category)) newErrors.category = 'Select a category for this department'
     if (!formData.sku) newErrors.sku = 'SKU is required'
     if (!formData.mrp) newErrors.mrp = 'MRP is required'
     else if (isNaN(formData.mrp) || parseFloat(formData.mrp) < 0) newErrors.mrp = 'Please enter a valid MRP'
@@ -180,6 +217,13 @@ const AdminProductForm = ({ product, onSave, onCancel, isEditing }) => {
     
     if (formData.hasColors && formData.colors.length === 0) {
       newErrors.colors = 'Please add at least one color variant'
+    } else if (formData.hasColors) {
+      const colorIds = formData.colors.map((color) => String(color.colorId || '').trim().toLowerCase())
+      if (colorIds.some((id) => !id)) {
+        newErrors.colors = 'Each color variant must have a Color ID'
+      } else if (new Set(colorIds).size !== colorIds.length) {
+        newErrors.colors = 'Each color variant must have a different Color ID'
+      }
     }
     
     if (!formData.hasColors && (!formData.stock || isNaN(formData.stock))) {
@@ -217,12 +261,18 @@ const AdminProductForm = ({ product, onSave, onCancel, isEditing }) => {
       }
       
       if (productData.hasColors) {
-        productData.colors = productData.colors.map(color => ({
-          ...color,
+        productData.colors = formData.colors.map(color => ({
+          colorId: String(color.colorId || '').trim(),
+          name: color.name,
+          hex: color.hex,
+          img: color.img,
+          sku: color.sku || '',
           mrp: parseFloat(formData.mrp),
           price: parseFloat(formData.price),
           stock: parseInt(color.stock, 10) || 0
         }))
+      } else {
+        productData.colors = []
       }
 
       onSave(productData)
@@ -249,7 +299,7 @@ const AdminProductForm = ({ product, onSave, onCancel, isEditing }) => {
 
       <form onSubmit={handleSubmit} className="space-y-4">
         {/* Basic Information */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
             <label className="block font-label-caps text-label-caps text-on-surface-variant mb-1">
               Product Name *
@@ -265,6 +315,29 @@ const AdminProductForm = ({ product, onSave, onCancel, isEditing }) => {
               placeholder="Enter product name"
             />
             {errors.name && <p className="text-error text-xs mt-1">{errors.name}</p>}
+          </div>
+
+          <div>
+            <label className="block font-label-caps text-label-caps text-on-surface-variant mb-1">
+              Department *
+            </label>
+            <select
+              name="department"
+              value={formData.department}
+              onChange={handleChange}
+              className={`w-full bg-surface-container-low border-b-2 ${
+                errors.department ? 'border-error' : 'border-outline-variant focus:border-primary'
+              } py-2 px-0 focus:ring-0 outline-none transition-colors`}
+            >
+              {DEPARTMENTS.map(dept => (
+                <option key={dept.value} value={dept.value}>{dept.label}</option>
+              ))}
+            </select>
+            <p className="text-xs text-on-surface-variant mt-1">
+              {formData.department === 'atelier'
+                ? 'Shown on Atelier (/atelier)'
+                : 'Shown on Cosmetics (/cosmetics)'}
+            </p>
           </div>
 
           <div>
@@ -502,11 +575,25 @@ const AdminProductForm = ({ product, onSave, onCancel, isEditing }) => {
           <div className="border border-outline-variant rounded-xl p-4 space-y-4">
             <h4 className="font-semibold text-on-surface">Color Variants</h4>
             <p className="text-xs text-on-surface-variant -mt-2">
-              All color variants share the same MRP and selling price defined above. Only stock is tracked per color.
+              All color variants share the same MRP and selling price defined above. Each color needs a unique Color ID (for cart and orders) and tracks its own stock.
             </p>
             
             {/* Add Color Form */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-label-caps text-[10px] text-on-surface-variant mb-1">
+                  Color ID *
+                </label>
+                <input
+                  type="text"
+                  name="colorId"
+                  value={newColor.colorId}
+                  onChange={handleColorChange}
+                  className="w-full bg-surface-container-low border-b-2 border-outline-variant focus:border-primary py-1 px-0 focus:ring-0 outline-none transition-colors text-sm font-mono"
+                  placeholder={`${formData.sku || 'PRODUCT'}-RED`}
+                />
+                {errors.colorId && <p className="text-error text-xs mt-1">{errors.colorId}</p>}
+              </div>
               <div>
                 <label className="block font-label-caps text-[10px] text-on-surface-variant mb-1">
                   Color Name
@@ -558,29 +645,29 @@ const AdminProductForm = ({ product, onSave, onCancel, isEditing }) => {
                 />
                 {errors.colorImg && <p className="text-error text-xs mt-1">{errors.colorImg}</p>}
               </div>
-              <div className="flex gap-2">
-                <div className="flex-1">
-                  <label className="block font-label-caps text-[10px] text-on-surface-variant mb-1">
-                    Stock
-                  </label>
-                  <input
-                    type="number"
-                    name="stock"
-                    value={newColor.stock}
-                    onChange={handleColorChange}
-                    className="w-full bg-surface-container-low border-b-2 border-outline-variant focus:border-primary py-1 px-0 focus:ring-0 outline-none transition-colors text-sm"
-                    placeholder="0"
-                    min="0"
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={addColor}
-                  className="px-3 py-1 bg-primary text-white rounded-full text-sm hover:bg-on-background transition-colors mt-4"
-                >
-                  Add
-                </button>
+            </div>
+            <div className="flex gap-2 items-end">
+              <div className="w-32">
+                <label className="block font-label-caps text-[10px] text-on-surface-variant mb-1">
+                  Stock
+                </label>
+                <input
+                  type="number"
+                  name="stock"
+                  value={newColor.stock}
+                  onChange={handleColorChange}
+                  className="w-full bg-surface-container-low border-b-2 border-outline-variant focus:border-primary py-1 px-0 focus:ring-0 outline-none transition-colors text-sm"
+                  placeholder="0"
+                  min="0"
+                />
               </div>
+              <button
+                type="button"
+                onClick={addColor}
+                className="px-4 py-2 bg-primary text-white rounded-full text-sm hover:bg-on-background transition-colors"
+              >
+                Add Color
+              </button>
             </div>
 
             {/* Color List */}
@@ -588,12 +675,18 @@ const AdminProductForm = ({ product, onSave, onCancel, isEditing }) => {
               <div className="space-y-2">
                 {formData.colors.map((color, index) => {
                   return (
-                    <div key={index} className="flex items-center gap-4 p-3 bg-surface-container rounded-lg">
-                      <div 
+                    <div key={color.colorId || color._id || index} className="flex items-center gap-4 p-3 bg-surface-container rounded-lg">
+                      <div
                         className="w-8 h-8 rounded-full border-2 border-outline-variant flex-shrink-0"
                         style={{ backgroundColor: color.hex }}
                       />
-                      <span className="font-medium text-sm flex-1">{color.name}</span>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-medium text-sm">{color.name}</span>
+                          <span className="text-[11px] text-on-surface-variant font-mono">{color.hex}</span>
+                        </div>
+                        <span className="text-[11px] text-outline font-mono">ID: {color.colorId || '—'}</span>
+                      </div>
                       <label className="text-xs text-on-surface-variant">Stock</label>
                       <input
                         type="number"
@@ -695,7 +788,7 @@ const AdminProductForm = ({ product, onSave, onCancel, isEditing }) => {
             onChange={handleChange}
             className="w-4 h-4 rounded border-outline-variant text-primary focus:ring-primary"
           />
-          <label className="text-on-surface-variant text-sm">Product is active (visible in shop)</label>
+          <label className="text-on-surface-variant text-sm">Product is active (visible in storefront)</label>
         </div>
 
         {/* Submit Buttons */}

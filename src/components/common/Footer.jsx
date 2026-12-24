@@ -31,9 +31,10 @@ const Footer = () => {
         <div className="flex flex-col space-y-4">
           <h4 className="font-label-caps text-label-caps text-on-surface">EXPERIENCE</h4>
           <div className="flex flex-col space-y-2">
-            <Link to="/shop" className="text-on-secondary-fixed-variant hover:text-primary transition-all text-body-md">Shop All</Link>
-            <Link to="/shop?category=Serums" className="text-on-secondary-fixed-variant hover:text-primary transition-all text-body-md">Serums</Link>
-            <Link to="/shop?category=Moisturizers" className="text-on-secondary-fixed-variant hover:text-primary transition-all text-body-md">Moisturizers</Link>
+            <Link to="/cosmetics" className="text-on-secondary-fixed-variant hover:text-primary transition-all text-body-md">Cosmetics</Link>
+            <Link to="/cosmetics?category=Serums" className="text-on-secondary-fixed-variant hover:text-primary transition-all text-body-md">Serums</Link>
+            <Link to="/cosmetics?category=Moisturizers" className="text-on-secondary-fixed-variant hover:text-primary transition-all text-body-md">Moisturizers</Link>
+            <Link to="/atelier" className="text-on-secondary-fixed-variant hover:text-primary transition-all text-body-md">Atelier — Luxury Garments</Link>
           </div>
         </div>
 

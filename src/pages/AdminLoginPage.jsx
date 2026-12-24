@@ -1,12 +1,10 @@
 import React, { useState, useEffect } from 'react'
-import { useNavigate, Link, useLocation } from 'react-router-dom'
+import { useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
-import { API_URL } from '../api/config'
 
 const AdminLoginPage = () => {
   const navigate = useNavigate()
-  const location = useLocation()
-  const { user, login } = useAuth()
+  const { user, adminLogin } = useAuth()
   
   const [formData, setFormData] = useState({
     email: '',
@@ -51,33 +49,12 @@ const AdminLoginPage = () => {
     setLoginError('')
     
     try {
-      // Call admin login API
-      const response = await fetch(`${API_URL}/users/admin-login`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          email: formData.email,
-          password: formData.password
-        })
-      })
-
-      const data = await response.json()
-      
-      if (data.success && data.token) {
-        // Store token and user data
-        localStorage.setItem('glowHavenToken', data.token)
-        localStorage.setItem('glowHavenUser', JSON.stringify(data.data))
-        
-        // Reload the page to refresh auth state
-        window.location.href = '/admin'
-      } else {
-        setLoginError(data.message || 'Invalid credentials. Please try again.')
+      const response = await adminLogin(formData.email, formData.password)
+      if (response.success) {
+        navigate('/admin', { replace: true })
       }
     } catch (error) {
-      console.error('Admin login error:', error)
-      setLoginError('Network error. Please try again.')
+      setLoginError(error.message || 'Invalid credentials. Please try again.')
     } finally {
       setIsLoading(false)
     }

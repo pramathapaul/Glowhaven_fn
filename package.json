@@ -6,21 +6,24 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test tests/http.test.js"
+  },
+  "engines": {
+    "node": ">=22.12.0"
   },
   "dependencies": {
-    "@react-oauth/google": "^0.13.5",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "react-router-dom": "^6.20.1"
+    "react-router-dom": "^7.18.8"
   },
   "devDependencies": {
     "@types/react": "^18.2.43",
     "@types/react-dom": "^18.2.17",
-    "@vitejs/plugin-react": "^6.1.1",
-    "autoprefixer": "^10.4.16",
-    "postcss": "^8.4.32",
+    "@vitejs/plugin-react": "^6.4.0",
+    "autoprefixer": "^10.7.1",
+    "postcss": "^8.5.35",
     "tailwindcss": "^3.3.6",
-    "vite": "^8.0.16"
+    "vite": "^8.4.5"
   }
 }

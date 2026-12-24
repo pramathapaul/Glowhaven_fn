@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
-import { API_URL } from '../api/config'
+import { apiRequest } from '../api/http'
 
 const OrderDetailsPage = () => {
   const { orderId } = useParams()
@@ -22,13 +22,8 @@ const OrderDetailsPage = () => {
       }
 
       try {
-        const response = await fetch(`${API_URL}/orders/${orderId}`, {
-          headers: {
-            'Authorization': `Bearer ${localStorage.getItem('glowHavenToken')}`
-          }
-        })
-        const data = await response.json()
-        
+        const data = await apiRequest(`/orders/${orderId}`)
+
         if (data.success) {
           setOrder(data.data)
           // Check for invoice after order is loaded
@@ -38,7 +33,7 @@ const OrderDetailsPage = () => {
         }
       } catch (error) {
         console.error('Error fetching order:', error)
-        setError('Failed to load order details')
+        setError(error.message || 'Failed to load order details')
       } finally {
         setLoading(false)
       }
@@ -52,14 +47,8 @@ const OrderDetailsPage = () => {
     setInvoiceError(null)
     
     try {
-      const token = localStorage.getItem('glowHavenToken')
-      const response = await fetch(`${API_URL}/orders/${orderId}/invoice`, {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      })
-      const data = await response.json()
-      
+      const data = await apiRequest(`/orders/${orderId}/invoice`)
+
       if (data.success) {
         setInvoice(data.data)
       } else if (data.message === 'Invoice not found for this order') {
@@ -69,7 +58,11 @@ const OrderDetailsPage = () => {
       }
     } catch (error) {
       console.error('Error checking invoice:', error)
-      setInvoiceError('Failed to check invoice')
+      if (error.status === 404 || error.message === 'Invoice not found for this order') {
+        setInvoice(null)
+      } else {
+        setInvoiceError(error.message || 'Failed to check invoice')
+      }
     } finally {
       setInvoiceLoading(false)
     }
@@ -230,6 +223,20 @@ const OrderDetailsPage = () => {
                   </div>
                   <div className="flex-1">
                     <h3 className="font-semibold text-on-surface">{item.name}</h3>
+                    {item.color && (
+                      <div className="flex items-center gap-2 mt-1 flex-wrap">
+                        <span
+                          className="w-3.5 h-3.5 rounded-full border border-outline-variant flex-shrink-0"
+                          style={{ backgroundColor: item.color.hex }}
+                        />
+                        <span className="text-sm text-on-surface-variant">
+                          {item.color.name} ({item.color.hex})
+                        </span>
+                        {item.color.colorId && (
+                          <span className="text-xs text-outline font-mono">ID: {item.color.colorId}</span>
+                        )}
+                      </div>
+                    )}
                     <p className="text-on-surface-variant text-sm">Qty: {item.quantity}</p>
                     <p className="text-primary font-semibold">₹{(item.price * item.quantity).toFixed(2)}</p>
                   </div>

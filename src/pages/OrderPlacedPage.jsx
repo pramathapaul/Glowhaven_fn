@@ -23,22 +23,22 @@ const OrderPlacedPage = () => {
           <h3 className="font-playfair text-headline-sm mb-4">What happens next?</h3>
           <div className="space-y-4">
             <div className="flex items-start gap-3">
-              <span className="material-symbols-outlined text-primary">whatsapp</span>
-              <div>
+              <span className="material-symbols-outlined text-primary flex-shrink-0">chat</span>
+              <div className="min-w-0 break-words">
                 <p className="font-semibold">1. WhatsApp Message Sent</p>
                 <p className="text-sm text-on-surface-variant">Your order details have been sent to our team via WhatsApp.</p>
               </div>
             </div>
             <div className="flex items-start gap-3">
-              <span className="material-symbols-outlined text-primary">verified</span>
-              <div>
+              <span className="material-symbols-outlined text-primary flex-shrink-0">verified</span>
+              <div className="min-w-0 break-words">
                 <p className="font-semibold">2. Order Confirmation</p>
                 <p className="text-sm text-on-surface-variant">We'll confirm your order and check product availability.</p>
               </div>
             </div>
             <div className="flex items-start gap-3">
-              <span className="material-symbols-outlined text-primary">local_shipping</span>
-              <div>
+              <span className="material-symbols-outlined text-primary flex-shrink-0">local_shipping</span>
+              <div className="min-w-0 break-words">
                 <p className="font-semibold">3. Shipping & Delivery</p>
                 <p className="text-sm text-on-surface-variant">Once confirmed, we'll ship your order and provide tracking details.</p>
               </div>
@@ -47,7 +47,7 @@ const OrderPlacedPage = () => {
         </div>
 
         <div className="flex flex-col sm:flex-row gap-4 justify-center mt-8">
-          <Link to="/shop" className="bg-primary text-on-primary px-8 py-3 rounded-full font-label-caps text-label-caps hover:bg-on-background transition-colors">
+          <Link to="/cosmetics" className="bg-primary text-on-primary px-8 py-3 rounded-full font-label-caps text-label-caps hover:bg-on-background transition-colors">
             Continue Shopping
           </Link>
           <Link to="/" className="border border-primary text-primary px-8 py-3 rounded-full font-label-caps text-label-caps hover:bg-primary-container/10 transition-colors">

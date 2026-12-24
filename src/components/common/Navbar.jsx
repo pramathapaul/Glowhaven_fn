@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useCart } from '../../contexts/CartContext'
 import { useAuth } from '../../contexts/AuthContext'
+import { apiRequest } from '../../api/http'
 
 const Navbar = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
@@ -32,10 +33,7 @@ const Navbar = () => {
       }
 
       try {
-        const response = await fetch(
-          `${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/products?search=${encodeURIComponent(searchQuery)}&limit=5`
-        )
-        const data = await response.json()
+        const data = await apiRequest(`/products?search=${encodeURIComponent(searchQuery)}&limit=5&department=cosmetics`)
         const products = data.data || []
         setSearchSuggestions(products.slice(0, 5))
         setShowSuggestions(true)
@@ -51,7 +49,7 @@ const Navbar = () => {
   const handleSearch = (e) => {
     e.preventDefault()
     if (searchQuery.trim()) {
-      navigate(`/shop?search=${encodeURIComponent(searchQuery.trim())}`)
+      navigate(`/cosmetics?search=${encodeURIComponent(searchQuery.trim())}`)
       setSearchQuery('')
       setShowSuggestions(false)
       setIsMenuOpen(false)
@@ -65,34 +63,37 @@ const Navbar = () => {
     setIsMenuOpen(false)
   }
 
-  const handleLogout = () => {
-    logout()
+  const handleLogout = async () => {
     setIsMenuOpen(false)
+    await logout()
     navigate('/')
   }
 
   return (
     <header className="fixed top-0 w-full z-50 bg-surface/80 glass-header shadow-sm transition-all duration-300">
-      <nav className="flex justify-between items-center w-full px-margin-mobile md:px-margin-desktop py-4 max-w-container-max mx-auto">
+      <nav className="flex justify-between items-center gap-2 w-full px-margin-mobile md:px-margin-desktop py-3 md:py-4 max-w-container-max mx-auto">
         {/* Brand with Logo */}
-        <Link to="/" className="flex items-center gap-3 flex-shrink-0">
+        <Link to="/" className="flex items-center gap-2 sm:gap-3 flex-shrink-0 min-w-0">
           <img 
             src="/logo.png" 
             alt="Glow Haven Logo" 
-            className="h-10 w-auto object-contain"
+            className="h-8 w-8 sm:h-10 sm:w-10 object-contain flex-shrink-0"
             onError={(e) => {
               e.target.style.display = 'none'
             }}
           />
-          <span className="font-playfair text-headline-sm md:text-headline-md text-primary tracking-tight">
+          <span className="font-playfair text-lg sm:text-headline-sm md:text-headline-md text-primary tracking-tight whitespace-nowrap">
             Glow Haven
           </span>
         </Link>
 
         {/* Desktop Nav */}
-        <div className="hidden md:flex items-center space-x-8">
-          <Link to="/shop" className="text-on-surface-variant hover:text-primary transition-colors font-jakarta text-body-md">
-            Shop
+        <div className="hidden lg:flex items-center space-x-6 xl:space-x-8">
+          <Link to="/cosmetics" className="text-on-surface-variant hover:text-primary transition-colors font-jakarta text-body-md">
+            Cosmetics
+          </Link>
+          <Link to="/atelier" className="text-on-surface-variant hover:text-primary transition-colors font-jakarta text-body-md">
+            Atelier
           </Link>
           <Link to="/about" className="text-on-surface-variant hover:text-primary transition-colors font-jakarta text-body-md">
             About
@@ -112,7 +113,7 @@ const Navbar = () => {
         </div>
 
         {/* Actions */}
-        <div className="flex items-center space-x-4 md:space-x-6">
+        <div className="flex items-center space-x-3 sm:space-x-4 md:space-x-6 flex-shrink-0">
           {/* Search - Desktop with Suggestions */}
           <div ref={searchRef} className="hidden lg:block relative">
             <form onSubmit={handleSearch} className="flex items-center relative group">
@@ -124,7 +125,7 @@ const Navbar = () => {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onFocus={() => searchQuery.length >= 2 && setShowSuggestions(true)}
-                placeholder="Search products..."
+                placeholder="Search cosmetics..."
                 className="bg-surface-container-low border-none rounded-full py-2 pl-10 pr-4 w-48 focus:w-64 focus:ring-1 focus:ring-primary-container transition-all duration-300 text-body-md outline-none"
               />
             </form>
@@ -177,7 +178,7 @@ const Navbar = () => {
 
           <button 
             onClick={() => setIsMenuOpen(!isMenuOpen)}
-            className="md:hidden text-primary"
+            className="lg:hidden text-primary"
             aria-label="Toggle menu"
           >
             <span className="material-symbols-outlined">{isMenuOpen ? 'close' : 'menu'}</span>
@@ -187,7 +188,7 @@ const Navbar = () => {
 
       {/* Mobile Menu */}
       {isMenuOpen && (
-        <div className="md:hidden bg-surface-container-lowest px-6 py-6 border-t border-outline-variant/30 shadow-lg max-h-[calc(100vh-80px)] overflow-y-auto">
+        <div className="lg:hidden bg-surface-container-lowest px-6 py-6 border-t border-outline-variant/30 shadow-lg max-h-[calc(100vh-80px)] overflow-y-auto">
           <div className="flex flex-col space-y-4">
             {/* Mobile Search */}
             <form onSubmit={handleSearch} className="flex items-center border-b border-outline-variant pb-2">
@@ -196,14 +197,17 @@ const Navbar = () => {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search products..."
+                placeholder="Search cosmetics..."
                 className="bg-transparent border-none outline-none flex-1 text-body-md"
               />
             </form>
             
             {/* Navigation Links */}
-            <Link to="/shop" className="text-on-surface font-jakarta text-body-md" onClick={() => setIsMenuOpen(false)}>
-              Shop All
+            <Link to="/cosmetics" className="text-on-surface font-jakarta text-body-md" onClick={() => setIsMenuOpen(false)}>
+              Cosmetics
+            </Link>
+            <Link to="/atelier" className="text-on-surface font-jakarta text-body-md" onClick={() => setIsMenuOpen(false)}>
+              Atelier
             </Link>
             <Link to="/about" className="text-on-surface font-jakarta text-body-md" onClick={() => setIsMenuOpen(false)}>
               About

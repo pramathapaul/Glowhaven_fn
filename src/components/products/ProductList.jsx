@@ -1,58 +1,60 @@
 import React, { useState, useEffect, useCallback } from 'react'
-import { useSearchParams, Link } from 'react-router-dom'  // Add Link here
+import { useSearchParams, Link } from 'react-router-dom'
 import { api } from '../../api/database'
 import ProductCard from './ProductCard'
+import PaginationControls from '../common/PaginationControls'
 
-const ProductList = () => {
+const ProductList = ({ department = 'cosmetics', basePath = '/cosmetics' }) => {
   const [products, setProducts] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [totalProducts, setTotalProducts] = useState(0)
-  
+  const [pagination, setPagination] = useState(null)
+
   const category = searchParams.get('category') || 'All'
   const search = searchParams.get('search') || ''
   const sort = searchParams.get('sort') || 'newest'
+  const parsedPage = Number.parseInt(searchParams.get('page') || '1', 10)
+  const page = Number.isInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1
 
   const loadProducts = useCallback(async () => {
     setLoading(true)
     setError(null)
-    
+
     try {
       const params = {}
+      if (department) params.department = department
       if (category !== 'All') params.category = category
       if (search) params.search = search
       if (sort) params.sort = sort
-      
+      if (page > 1) params.page = page
+
       const response = await api.getProducts(params)
-      
-      // Handle response
-      let productArray = []
-      if (response && response.success) {
-        productArray = response.data || []
-        setTotalProducts(response.pagination?.total || 0)
-      } else if (Array.isArray(response)) {
-        productArray = response
-        setTotalProducts(response.length)
-      } else {
-        productArray = []
-        setTotalProducts(0)
-      }
-      
+      const productArray = Array.isArray(response) ? response : []
+      const meta = response?.pagination || null
+
       setProducts(productArray)
-      
-      if (productArray.length === 0 && search) {
-        console.log(`No results found for "${search}"`)
-      }
+      setPagination(meta)
+      setTotalProducts(meta?.total ?? productArray.length)
     } catch (error) {
       console.error('Error loading products:', error)
       setError('Failed to load products. Please try again.')
       setProducts([])
+      setPagination(null)
       setTotalProducts(0)
     } finally {
       setLoading(false)
     }
-  }, [category, search, sort])
+  }, [category, search, sort, department, page])
+
+  const goToPage = (nextPage) => {
+    const next = new URLSearchParams(searchParams)
+    if (nextPage <= 1) next.delete('page')
+    else next.set('page', String(nextPage))
+    setSearchParams(next)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
 
   useEffect(() => {
     loadProducts()
@@ -110,21 +112,19 @@ const ProductList = () => {
             <p className="text-on-surface-variant text-sm mt-2">
               Try adjusting your search or browse our categories
             </p>
-            <button 
-              onClick={() => {
-                window.location.href = '/shop'
-              }}
-              className="mt-4 border border-primary text-primary px-6 py-2 rounded-full font-label-caps text-label-caps hover:bg-primary-container/10 transition-colors"
+            <Link
+              to={basePath}
+              className="inline-block mt-4 border border-primary text-primary px-6 py-2 rounded-full font-label-caps text-label-caps hover:bg-primary-container/10 transition-colors"
             >
               Clear Search
-            </button>
+            </Link>
           </>
         ) : (
           <>
             <p className="text-on-surface-variant text-body-md">
               No products available in this category
             </p>
-            <Link to="/shop" className="inline-block mt-4 bg-primary text-on-primary px-6 py-2 rounded-full font-label-caps text-label-caps hover:bg-on-background transition-colors">
+            <Link to={basePath} className="inline-block mt-4 bg-primary text-on-primary px-6 py-2 rounded-full font-label-caps text-label-caps hover:bg-on-background transition-colors">
               View All Products
             </Link>
           </>
@@ -142,7 +142,7 @@ const ProductList = () => {
           {search && ` for "${search}"`}
         </p>
         {search && (
-          <Link to="/shop" className="text-primary text-sm font-label-caps hover:underline">
+          <Link to={basePath} className="text-primary text-sm font-label-caps hover:underline">
             Clear Search
           </Link>
         )}
@@ -154,6 +154,7 @@ const ProductList = () => {
           <ProductCard key={product._id || product.id} product={product} compact />
         ))}
       </div>
+      <PaginationControls pagination={pagination} onPageChange={goToPage} />
     </>
   )
 }

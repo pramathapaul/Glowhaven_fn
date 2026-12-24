@@ -130,7 +130,7 @@ const AboutPage = () => {
 
       <div className="mt-10 text-center">
         <Link
-          to="/shop"
+          to="/cosmetics"
           className="inline-block bg-primary text-on-primary px-8 py-3 rounded-full font-label-caps text-label-caps hover:bg-on-background transition-colors"
         >
           Explore Our Products

@@ -13,13 +13,13 @@ const SearchEmptyState = ({ searchTerm }) => {
       </p>
       <div className="mt-6 flex flex-wrap gap-4 justify-center">
         <Link 
-          to="/shop" 
+          to="/cosmetics" 
           className="bg-primary text-on-primary px-6 py-2 rounded-full font-label-caps text-label-caps hover:bg-on-background transition-colors"
         >
           Clear Search
         </Link>
         <Link 
-          to="/shop" 
+          to="/cosmetics" 
           className="border border-primary text-primary px-6 py-2 rounded-full font-label-caps text-label-caps hover:bg-primary-container/10 transition-colors"
         >
           Browse All Products
@@ -33,7 +33,7 @@ const SearchEmptyState = ({ searchTerm }) => {
           {['Serum', 'Moisturizer', 'Lipstick', 'Nail Polish', 'Vegan', 'Natural'].map((term) => (
             <Link
               key={term}
-              to={`/shop?search=${term}`}
+              to={`/cosmetics?search=${term}`}
               className="px-4 py-1 bg-surface-container rounded-full text-sm text-on-surface-variant hover:bg-primary-container hover:text-primary transition-colors"
             >
               {term}

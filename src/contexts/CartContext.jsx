@@ -2,63 +2,59 @@ import React, { createContext, useContext, useReducer, useEffect } from 'react'
 
 const CartContext = createContext()
 
+export const getColorIdentity = (color) => {
+  if (!color) return ''
+  return color.colorId || color.id || color.hex || ''
+}
+
+export const getCartItemKey = (item) => {
+  if (!item) return ''
+  return item.color ? `${item.id}-${getColorIdentity(item.color)}` : `${item.id}`
+}
+
 const cartReducer = (state, action) => {
   switch (action.type) {
     case 'ADD_ITEM': {
       const { id, color, ...rest } = action.payload
-      
-      // Create a unique key for items with colors
-      // For products with colors, use: productId_colorHex
-      // For products without colors, use: productId
-      const itemKey = color ? `${id}-${color.hex}` : `${id}`
-      
-      const existing = state.items.find(item => {
-        const existingKey = item.color ? `${item.id}-${item.color.hex}` : `${item.id}`
-        return existingKey === itemKey
-      })
-      
+      const itemKey = getCartItemKey({ id, color })
+
+      const existing = state.items.find(item => getCartItemKey(item) === itemKey)
+
       if (existing) {
         return {
           ...state,
-          items: state.items.map(item => {
-            const itemKey2 = item.color ? `${item.id}-${item.color.hex}` : `${item.id}`
-            return itemKey2 === itemKey
+          items: state.items.map(item => (
+            getCartItemKey(item) === itemKey
               ? { ...item, quantity: item.quantity + 1 }
               : item
-          })
+          ))
         }
       }
-      
+
       return {
         ...state,
-        items: [...state.items, { 
-          ...rest, 
-          id: action.payload.id, 
-          color: color || null, 
+        items: [...state.items, {
+          ...rest,
+          id,
+          color: color || null,
           quantity: 1,
-          // Store the unique key for reference
           uniqueKey: itemKey
         }]
       }
     }
-    
+
     case 'REMOVE_ITEM': {
-      // itemId will be the uniqueKey or the product id
       return {
         ...state,
-        items: state.items.filter(item => {
-          const itemKey = item.color ? `${item.id}-${item.color.hex}` : `${item.id}`
-          return itemKey !== action.payload
-        })
+        items: state.items.filter(item => getCartItemKey(item) !== action.payload)
       }
     }
-    
+
     case 'UPDATE_QUANTITY': {
       return {
         ...state,
         items: state.items.map(item => {
-          const itemKey = item.color ? `${item.id}-${item.color.hex}` : `${item.id}`
-          if (itemKey === action.payload.uniqueKey) {
+          if (getCartItemKey(item) === action.payload.uniqueKey) {
             return { ...item, quantity: Math.max(0, action.payload.quantity) }
           }
           return item

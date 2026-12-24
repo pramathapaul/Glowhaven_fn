@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { API_URL } from '../../api/config'
+import { apiRequest } from '../../api/http'
 
 const AdminInvoiceUpload = ({ orderId, orderNumber, onInvoiceUploaded, onClose }) => {
   const [file, setFile] = useState(null)
@@ -50,23 +50,15 @@ const AdminInvoiceUpload = ({ orderId, orderNumber, onInvoiceUploaded, onClose }
     setError('')
 
     try {
-      const token = localStorage.getItem('glowHavenToken')
-      
-      // Create FormData for file upload
       const formData = new FormData()
       formData.append('invoiceFile', file)
       formData.append('notes', notes)
 
-      const response = await fetch(`${API_URL}/orders/${orderId}/invoice`, {
+      const data = await apiRequest(`/orders/${orderId}/invoice`, {
         method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`
-        },
-        body: formData // Don't set Content-Type, browser will set it with boundary
+        body: formData
       })
 
-      const data = await response.json()
-      
       if (data.success) {
         onInvoiceUploaded(data.data)
         onClose()
@@ -75,7 +67,7 @@ const AdminInvoiceUpload = ({ orderId, orderNumber, onInvoiceUploaded, onClose }
       }
     } catch (error) {
       console.error('Upload error:', error)
-      setError('Failed to upload invoice')
+      setError(error.message || 'Failed to upload invoice')
     } finally {
       setLoading(false)
     }

@@ -1,32 +1,46 @@
-import React, { useEffect } from 'react'
+import React, { useEffect, useRef } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
+import { useAuth } from '../contexts/AuthContext'
 
 const AuthCallback = () => {
   const navigate = useNavigate()
   const location = useLocation()
+  const { completeGoogleLogin } = useAuth()
+  const startedRef = useRef(false)
 
   useEffect(() => {
-    const params = new URLSearchParams(location.search)
-    const token = params.get('token')
-    const userData = params.get('user')
-
-    if (token && userData) {
-      // Save token and user data to localStorage
-      localStorage.setItem('glowHavenToken', token)
-      localStorage.setItem('glowHavenUser', userData)
-      
-      // Redirect to home or dashboard
-      const user = JSON.parse(decodeURIComponent(userData))
-      if (user.role === 'admin' || user.role === 'manager') {
-        navigate('/admin')
-      } else {
-        navigate('/')
-      }
-    } else {
-      // Handle error
-      navigate('/login?error=google_auth_failed')
+    if (startedRef.current) {
+      return
     }
-  }, [navigate, location])
+    startedRef.current = true
+
+    const hashParams = new URLSearchParams(location.hash.replace(/^#/, ''))
+    const code = hashParams.get('code')
+
+    if (location.hash) {
+      window.history.replaceState(window.history.state, '', location.pathname)
+    }
+
+    if (!code) {
+      navigate('/login?error=google_auth_failed', { replace: true })
+      return
+    }
+
+    const finishLogin = async () => {
+      try {
+        const user = await completeGoogleLogin(code)
+        if (user.role === 'admin' || user.role === 'manager') {
+          navigate('/admin', { replace: true })
+        } else {
+          navigate('/', { replace: true })
+        }
+      } catch {
+        navigate('/login?error=google_auth_failed', { replace: true })
+      }
+    }
+
+    finishLogin()
+  }, [completeGoogleLogin, location.hash, location.pathname, navigate])
 
   return (
     <div className="min-h-screen flex items-center justify-center">

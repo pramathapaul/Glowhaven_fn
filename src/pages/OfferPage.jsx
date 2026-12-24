@@ -54,10 +54,10 @@ const OfferPage = () => {
             </p>
           </div>
           <Link
-            to="/shop"
+            to="/cosmetics"
             className="bg-white text-[#7b5455] px-8 py-3 rounded-full font-label-caps text-label-caps hover:bg-[#1c1b1b] hover:text-white transition-all duration-300 shadow-lg whitespace-nowrap"
           >
-            Shop All
+            Explore Cosmetics
           </Link>
         </div>
       </div>
@@ -72,7 +72,7 @@ const OfferPage = () => {
             Products with a minimum {OFFER_THRESHOLD}% discount on MRP.
           </p>
         </div>
-        <Link to="/shop" className="font-label-caps text-label-caps text-primary border-b border-primary pb-1 self-start md:self-auto">
+        <Link to="/cosmetics" className="font-label-caps text-label-caps text-primary border-b border-primary pb-1 self-start md:self-auto">
           View All →
         </Link>
       </div>
@@ -106,7 +106,7 @@ const OfferPage = () => {
           <p className="text-on-surface-variant text-body-md">
             Check back soon for deals with at least {OFFER_THRESHOLD}% off.
           </p>
-          <Link to="/shop" className="inline-block mt-4 bg-primary text-on-primary px-6 py-2 rounded-full font-label-caps text-label-caps hover:bg-on-background transition-colors">
+          <Link to="/cosmetics" className="inline-block mt-4 bg-primary text-on-primary px-6 py-2 rounded-full font-label-caps text-label-caps hover:bg-on-background transition-colors">
             Browse All Products
           </Link>
         </div>

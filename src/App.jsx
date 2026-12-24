@@ -1,12 +1,13 @@
 import React from 'react'
-import { Routes, Route } from 'react-router-dom'
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { CartProvider } from './contexts/CartContext'
 import { AuthProvider } from './contexts/AuthContext'
 import ProtectedRoute from './components/common/ProtectedRoute'
 import Navbar from './components/common/Navbar'
 import Footer from './components/common/Footer'
 import Home from './pages/Home'
-import Shop from './pages/Shop'
+import Cosmetics from './pages/Cosmetics'
+import Atelier from './pages/Atelier'
 import ProductPage from './pages/ProductPage'
 import CartPage from './pages/CartPage'
 import CheckoutPage from './pages/CheckoutPage'
@@ -20,6 +21,11 @@ import OrdersPage from './pages/OrdersPage'
 import OrderDetailsPage from './pages/OrderDetailsPage'
 import AuthCallback from './pages/AuthCallback'
 
+const ShopRedirect = () => {
+  const location = useLocation()
+  return <Navigate to={`/cosmetics${location.search}`} replace />
+}
+
 function App() {
   return (
     <AuthProvider>
@@ -30,7 +36,9 @@ function App() {
             <Routes>
               {/* Public Routes */}
               <Route path="/" element={<Home />} />
-              <Route path="/shop" element={<Shop />} />
+              <Route path="/cosmetics" element={<Cosmetics />} />
+              <Route path="/atelier" element={<Atelier />} />
+              <Route path="/shop" element={<ShopRedirect />} />
               <Route path="/product/:id" element={<ProductPage />} />
               <Route path="/cart" element={<CartPage />} />
               <Route path="/login" element={<LoginPage />} />

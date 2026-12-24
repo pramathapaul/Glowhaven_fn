@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
-import { API_URL } from '../../api/config'
+import { apiRequest } from '../../api/http'
+import PaginationControls from '../common/PaginationControls'
 
 const emptyForm = {
   code: '',
@@ -27,6 +28,9 @@ const AdminPromoCodes = () => {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [searchQuery, setSearchQuery] = useState('')
+  const [appliedSearch, setAppliedSearch] = useState('')
+  const [page, setPage] = useState(1)
+  const [pagination, setPagination] = useState(null)
   const [showForm, setShowForm] = useState(false)
   const [editingPromo, setEditingPromo] = useState(null)
   const [form, setForm] = useState(emptyForm)
@@ -36,14 +40,33 @@ const AdminPromoCodes = () => {
   const [availableCategories, setAvailableCategories] = useState([])
 
   useEffect(() => {
-    fetchPromos()
     fetchCategories()
   }, [])
 
+  useEffect(() => {
+    fetchPromos()
+  }, [page, appliedSearch])
+
+  const handleSearchSubmit = (e) => {
+    e.preventDefault()
+    setPage(1)
+    setAppliedSearch(searchQuery.trim())
+  }
+
+  const clearSearch = () => {
+    setSearchQuery('')
+    setPage(1)
+    setAppliedSearch('')
+  }
+
+  const goToPage = (nextPage) => {
+    setPage(nextPage)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
   const fetchCategories = async () => {
     try {
-      const response = await fetch(`${API_URL}/products/categories`)
-      const data = await response.json()
+      const data = await apiRequest('/products/categories?department=all')
       if (data.success) {
         setAvailableCategories(data.data.categories || [])
       }
@@ -55,20 +78,24 @@ const AdminPromoCodes = () => {
   const fetchPromos = async () => {
     setLoading(true)
     try {
-      const token = localStorage.getItem('glowHavenToken')
-      const response = await fetch(`${API_URL}/promo-codes`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      })
-      const data = await response.json()
+      const query = new URLSearchParams({ page: String(page), limit: '20' })
+      if (appliedSearch) query.set('search', appliedSearch)
+      const data = await apiRequest(`/promo-codes?${query}`)
 
       if (data.success) {
+        if (page > 1 && data.data.length === 0 && data.pagination?.pages > 0) {
+          setPage(data.pagination.pages)
+          return
+        }
         setPromos(data.data)
+        setPagination(data.pagination || null)
+        setError(null)
       } else {
         setError(data.message || 'Failed to load promo codes')
       }
     } catch (err) {
       console.error('Error fetching promo codes:', err)
-      setError('Failed to load promo codes')
+      setError(err.message || 'Failed to load promo codes')
     } finally {
       setLoading(false)
     }
@@ -143,7 +170,6 @@ const AdminPromoCodes = () => {
     setSaving(true)
     setFormError('')
     try {
-      const token = localStorage.getItem('glowHavenToken')
       const payload = {
         code: form.code.trim().toUpperCase(),
         description: form.description,
@@ -160,29 +186,24 @@ const AdminPromoCodes = () => {
       if (form.expiresAt) payload.expiresAt = new Date(form.expiresAt).toISOString()
 
       const url = editingPromo
-        ? `${API_URL}/promo-codes/${editingPromo._id}`
-        : `${API_URL}/promo-codes`
+        ? `/promo-codes/${editingPromo._id}`
+        : '/promo-codes'
 
-      const response = await fetch(url, {
+      const data = await apiRequest(url, {
         method: editingPromo ? 'PUT' : 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify(payload)
+        body: payload
       })
-
-      const data = await response.json()
 
       if (data.success) {
         closeForm()
-        fetchPromos()
+        if (page !== 1) setPage(1)
+        else fetchPromos()
       } else {
         setFormError(data.message || 'Failed to save promo code')
       }
     } catch (err) {
       console.error('Error saving promo code:', err)
-      setFormError('Failed to save promo code')
+      setFormError(err.message || 'Failed to save promo code')
     } finally {
       setSaving(false)
     }
@@ -191,16 +212,10 @@ const AdminPromoCodes = () => {
   const handleToggle = async (promo) => {
     setTogglingId(promo._id)
     try {
-      const token = localStorage.getItem('glowHavenToken')
-      const response = await fetch(`${API_URL}/promo-codes/${promo._id}`, {
+      const data = await apiRequest(`/promo-codes/${promo._id}`, {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ isActive: !promo.isActive })
+        body: { isActive: !promo.isActive }
       })
-      const data = await response.json()
 
       if (data.success) {
         setPromos(promos.map(p => p._id === promo._id ? { ...p, isActive: data.data.isActive } : p))
@@ -209,7 +224,7 @@ const AdminPromoCodes = () => {
       }
     } catch (err) {
       console.error('Error toggling promo code:', err)
-      alert('Failed to update promo code')
+      alert(err.message || 'Failed to update promo code')
     } finally {
       setTogglingId(null)
     }
@@ -219,21 +234,22 @@ const AdminPromoCodes = () => {
     if (!confirm(`Delete promo code "${promo.code}"? This cannot be undone.`)) return
 
     try {
-      const token = localStorage.getItem('glowHavenToken')
-      const response = await fetch(`${API_URL}/promo-codes/${promo._id}`, {
-        method: 'DELETE',
-        headers: { 'Authorization': `Bearer ${token}` }
+      const data = await apiRequest(`/promo-codes/${promo._id}`, {
+        method: 'DELETE'
       })
-      const data = await response.json()
 
       if (data.success) {
-        setPromos(promos.filter(p => p._id !== promo._id))
+        if (promos.length === 1 && page > 1) {
+          setPage(page - 1)
+        } else {
+          fetchPromos()
+        }
       } else {
         alert(data.message || 'Failed to delete promo code')
       }
     } catch (err) {
       console.error('Error deleting promo code:', err)
-      alert('Failed to delete promo code')
+      alert(err.message || 'Failed to delete promo code')
     }
   }
 
@@ -251,14 +267,7 @@ const AdminPromoCodes = () => {
     return { label: 'Active', className: 'bg-green-100 text-green-700' }
   }
 
-  const normalizedQuery = searchQuery.trim().toLowerCase()
-  const filteredPromos = normalizedQuery
-    ? promos.filter(promo =>
-        String(promo.code || '').toLowerCase().includes(normalizedQuery) ||
-        String(promo.description || '').toLowerCase().includes(normalizedQuery) ||
-        (promo.categories || []).some(c => String(c).toLowerCase().includes(normalizedQuery))
-      )
-    : promos
+  const totalPromos = pagination?.total ?? promos.length
 
   if (loading) {
     return (
@@ -295,7 +304,7 @@ const AdminPromoCodes = () => {
       )}
 
       <div className="mb-6">
-        <div className="relative max-w-md">
+        <form onSubmit={handleSearchSubmit} className="relative max-w-md">
           <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-outline pointer-events-none">
             search
           </span>
@@ -304,23 +313,54 @@ const AdminPromoCodes = () => {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search by code or description"
-            className="w-full bg-surface-container-lowest border border-outline-variant/40 rounded-full pl-12 pr-10 py-3 text-body-md outline-none focus:border-primary transition-colors"
+            maxLength={80}
+            className="w-full bg-surface-container-lowest border border-outline-variant/40 rounded-full pl-12 pr-24 py-3 text-body-md outline-none focus:border-primary transition-colors"
             aria-label="Search promo codes"
           />
-        </div>
+          <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+            {searchQuery && (
+              <button
+                onClick={clearSearch}
+                className="p-1 rounded-full hover:bg-surface-container transition-colors"
+                title="Clear search"
+                type="button"
+              >
+                <span className="material-symbols-outlined text-sm text-on-surface-variant">close</span>
+              </button>
+            )}
+            <button
+              type="submit"
+              className="px-3 py-1.5 rounded-full bg-primary text-on-primary text-xs font-semibold hover:bg-on-background transition-colors"
+            >
+              Search
+            </button>
+          </div>
+        </form>
+        {appliedSearch && (
+          <p className="text-sm text-on-surface-variant mt-2">
+            Showing {promos.length} of {totalPromos} promo code{totalPromos === 1 ? '' : 's'} matching "{appliedSearch}"
+          </p>
+        )}
       </div>
 
       <div className="bg-surface-container-lowest rounded-2xl shadow-[0_10px_40px_rgba(244,194,194,0.15)] overflow-hidden">
         <div className="overflow-x-auto">
-          {filteredPromos.length === 0 ? (
+          {promos.length === 0 ? (
             <div className="text-center py-12">
               <span className="material-symbols-outlined text-6xl text-outline mb-4 block">
                 local_offer
               </span>
               <p className="text-on-surface-variant">
-                {normalizedQuery ? `No promo codes match "${searchQuery.trim()}"` : 'No promo codes yet'}
+                {appliedSearch ? `No promo codes match "${appliedSearch}"` : 'No promo codes yet'}
               </p>
-              {!normalizedQuery && (
+              {appliedSearch ? (
+                <button
+                  onClick={clearSearch}
+                  className="mt-4 bg-primary text-on-primary px-6 py-2 rounded-full font-label-caps text-label-caps hover:bg-on-background transition-colors"
+                >
+                  Clear Search
+                </button>
+              ) : (
                 <button
                   onClick={openCreate}
                   className="mt-4 bg-primary text-on-primary px-6 py-2 rounded-full font-label-caps text-label-caps hover:bg-on-background transition-colors"
@@ -344,7 +384,7 @@ const AdminPromoCodes = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-outline-variant/20">
-                {filteredPromos.map((promo) => {
+                {promos.map((promo) => {
                   const status = getStatus(promo)
                   return (
                     <tr key={promo._id} className="hover:bg-surface-container-lowest transition-colors">
@@ -433,6 +473,7 @@ const AdminPromoCodes = () => {
           )}
         </div>
       </div>
+      <PaginationControls pagination={pagination} onPageChange={goToPage} />
 
       {showForm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">

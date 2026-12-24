@@ -29,12 +29,13 @@ const ProductCard = ({ product, compact = false }) => {
       const firstColor = product.colors[0]
       cartItem = {
         ...cartItem,
-        name: `${product.name} - ${firstColor.name}`,
         price: firstColor.price || product.price,
         img: firstColor.img || product.img,
         color: {
+          colorId: firstColor.colorId || firstColor._id || '',
           name: firstColor.name,
-          hex: firstColor.hex
+          hex: firstColor.hex,
+          img: firstColor.img || product.img
         }
       }
     }
@@ -51,7 +52,7 @@ const ProductCard = ({ product, compact = false }) => {
     : product.stock || 0
 
   return (
-    <Link to={`/product/${productId}`} className="group flex flex-col product-card-zoom">
+    <Link to={`/product/${productId}`} className="group flex flex-col min-w-0 product-card-zoom">
       <div className={`relative overflow-hidden rounded-2xl bg-secondary-container mb-stack-md shadow-[0_10px_30px_rgba(244,194,194,0.15)] ${compact ? 'aspect-[4/3]' : 'aspect-square'}`}>
         <img 
           className="w-full h-full object-cover transition-transform duration-700 ease-out"
@@ -60,15 +61,18 @@ const ProductCard = ({ product, compact = false }) => {
           loading="lazy"
         />
         
-        {discountPercent > 0 && (
-          <div className="absolute top-4 left-4 bg-red-500 text-white px-3 py-1 rounded-full text-xs font-bold">
-            {discountPercent}% OFF
-          </div>
-        )}
-        
-        {product.tag && (
-          <div className={`absolute top-4 ${discountPercent > 0 ? 'left-[90px]' : 'left-4'} bg-primary-container/90 backdrop-blur-sm px-3 py-1 rounded-full`}>
-            <span className="text-on-primary-container font-label-caps text-[10px]">{product.tag}</span>
+        {(discountPercent > 0 || product.tag) && (
+          <div className="absolute top-3 left-3 flex flex-col items-start gap-1.5 max-w-[calc(100%-24px)]">
+            {discountPercent > 0 && (
+              <div className="bg-red-500 text-white px-2.5 py-1 rounded-full text-xs font-bold whitespace-nowrap">
+                {discountPercent}% OFF
+              </div>
+            )}
+            {product.tag && (
+              <div className="bg-primary-container/90 backdrop-blur-sm px-2.5 py-1 rounded-full max-w-full">
+                <span className="text-on-primary-container font-label-caps text-[10px] whitespace-nowrap">{product.tag}</span>
+              </div>
+            )}
           </div>
         )}
         
@@ -80,7 +84,7 @@ const ProductCard = ({ product, compact = false }) => {
                 key={idx}
                 className="w-5 h-5 rounded-full border border-outline-variant"
                 style={{ backgroundColor: color.hex }}
-                title={color.name}
+                title={`${color.name} (${color.hex})${color.colorId ? ` • ${color.colorId}` : ''}`}
               />
             ))}
             {product.colors.length > 4 && (
@@ -107,13 +111,13 @@ const ProductCard = ({ product, compact = false }) => {
         <p className={`text-outline ${compact ? 'text-xs' : 'text-body-md xl:text-sm'} line-clamp-2`}>
           {compact ? shortenDesc(product.desc) : product.desc}
         </p>
-        <div className="flex items-center gap-3 mt-1">
-          <p className="font-semibold text-primary">₹{product.price.toFixed(2)}</p>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1">
+          <p className="font-semibold text-primary whitespace-nowrap">₹{product.price.toFixed(2)}</p>
           {product.mrp && product.mrp > product.price && (
             <>
-              <p className="text-outline text-sm line-through">₹{product.mrp.toFixed(2)}</p>
+              <p className="text-outline text-sm line-through whitespace-nowrap">₹{product.mrp.toFixed(2)}</p>
               {discountPercent > 0 && (
-                <span className="text-xs font-bold text-green-600 bg-green-50 px-2 py-0.5 rounded">
+                <span className="text-xs font-bold text-green-600 bg-green-50 px-2 py-0.5 rounded whitespace-nowrap">
                   {discountPercent}% OFF
                 </span>
               )}

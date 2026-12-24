@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
-import { useCart } from '../contexts/CartContext'
+import { useCart, getCartItemKey } from '../contexts/CartContext'
 import { useAuth } from '../contexts/AuthContext'
-import { API_URL } from '../api/config'
+import { apiRequest } from '../api/http'
 
 const CheckoutPage = () => {
   const navigate = useNavigate()
@@ -25,6 +25,16 @@ const CheckoutPage = () => {
   const shipping = discountedSubtotal > 1000 ? 0 : 50
   const tax = 0
   const total = discountedSubtotal + shipping + tax
+
+  const buildPromoItems = () => items.map(item => ({
+    product: item.id,
+    quantity: item.quantity,
+    color: item.color ? {
+      colorId: item.color.colorId || item.color.id || '',
+      name: item.color.name || '',
+      hex: item.color.hex || ''
+    } : null
+  }))
 
   // WhatsApp number (replace with your actual number)
   const WHATSAPP_NUMBER = '9234567890' // Replace with your WhatsApp number
@@ -61,20 +71,13 @@ const CheckoutPage = () => {
     if (!appliedPromo) return
     const revalidate = async () => {
       try {
-        const token = localStorage.getItem('glowHavenToken')
-        const response = await fetch(`${API_URL}/promo-codes/validate`, {
+        const data = await apiRequest('/promo-codes/validate', {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-          },
-          body: JSON.stringify({
+          body: {
             code: appliedPromo.code,
-            subtotal: totalPrice,
-            items: items.map(item => ({ product: item.id, quantity: item.quantity }))
-          })
+            items: buildPromoItems()
+          }
         })
-        const data = await response.json()
         if (data.success) {
           setAppliedPromo(data.data)
         } else {
@@ -83,6 +86,8 @@ const CheckoutPage = () => {
         }
       } catch (err) {
         console.error('Error re-validating promo code:', err)
+        setAppliedPromo(null)
+        setPromoMessage({ type: 'error', text: err.message || 'Promo code no longer applies' })
       }
     }
     revalidate()
@@ -96,25 +101,18 @@ const CheckoutPage = () => {
     setApplyingPromo(true)
     setPromoMessage(null)
     try {
-      const token = localStorage.getItem('glowHavenToken')
-      if (!token) {
+      if (!user) {
         setPromoMessage({ type: 'error', text: 'Please login to apply a promo code' })
         return
       }
 
-      const response = await fetch(`${API_URL}/promo-codes/validate`, {
+      const data = await apiRequest('/promo-codes/validate', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({
+        body: {
           code,
-          subtotal: totalPrice,
-          items: items.map(item => ({ product: item.id, quantity: item.quantity }))
-        })
+          items: buildPromoItems()
+        }
       })
-      const data = await response.json()
 
       if (data.success) {
         setAppliedPromo(data.data)
@@ -126,7 +124,8 @@ const CheckoutPage = () => {
       }
     } catch (err) {
       console.error('Error applying promo code:', err)
-      setPromoMessage({ type: 'error', text: 'Failed to apply promo code' })
+      setAppliedPromo(null)
+      setPromoMessage({ type: 'error', text: err.message || 'Failed to apply promo code' })
     } finally {
       setApplyingPromo(false)
     }
@@ -166,14 +165,29 @@ const CheckoutPage = () => {
   }
 
   const generateWhatsAppMessage = (orderData) => {
-    // Build the order items list
+    const orderItems = Array.isArray(orderData.items) ? orderData.items : []
     let itemsList = ''
-    items.forEach((item, index) => {
+    orderItems.forEach((item, index) => {
+      const itemPrice = Number(item.price) || 0
+      const itemQuantity = Number(item.quantity) || 0
       itemsList += `${index + 1}. *${item.name}*\n`
-      itemsList += `   Quantity: ${item.quantity}\n`
-      itemsList += `   Price: ₹${item.price.toFixed(2)}\n`
-      itemsList += `   Total: ₹${(item.price * item.quantity).toFixed(2)}\n\n`
+      if (item.color) {
+        itemsList += `   Color: ${item.color.name} (${item.color.hex})\n`
+        if (item.color.colorId) {
+          itemsList += `   Color ID: ${item.color.colorId}\n`
+        }
+      }
+      itemsList += `   Quantity: ${itemQuantity}\n`
+      itemsList += `   Price: ₹${itemPrice.toFixed(2)}\n`
+      itemsList += `   Total: ₹${(itemPrice * itemQuantity).toFixed(2)}\n\n`
     })
+
+    const orderSubtotal = Number(orderData.subtotal) || 0
+    const orderDiscount = Number(orderData.promoCode?.discount) || 0
+    const orderShipping = Number(orderData.shippingCost) || 0
+    const orderTax = Number(orderData.tax) || 0
+    const orderTotal = Number(orderData.total) || 0
+    const promoCode = orderData.promoCode?.code
 
     // Build the full message
     const message = `
@@ -199,11 +213,11 @@ ${itemsList}
 
 💰 *Order Summary*
 ━━━━━━━━━━━━━━━━━━━━
-Subtotal: ₹${subtotal.toFixed(2)}
-${appliedPromo ? `Promo (${appliedPromo.code}): -₹${discount.toFixed(2)}\n` : ''}Shipping: ${shipping === 0 ? 'FREE' : `₹${shipping.toFixed(2)}`}
-Tax: ₹0.00
+Subtotal: ₹${orderSubtotal.toFixed(2)}
+${orderDiscount > 0 && promoCode ? `Promo (${promoCode}): -₹${orderDiscount.toFixed(2)}\n` : ''}Shipping: ${orderShipping === 0 ? 'FREE' : `₹${orderShipping.toFixed(2)}`}
+Tax: ₹${orderTax.toFixed(2)}
 ━━━━━━━━━━━━━━━━━━━━
-*TOTAL: ₹${total.toFixed(2)}*
+*TOTAL: ₹${orderTotal.toFixed(2)}*
 ━━━━━━━━━━━━━━━━━━━━
 
 ${formData.orderNotes ? `📝 *Notes:*\n${formData.orderNotes}\n━━━━━━━━━━━━━━━━━━━━` : ''}
@@ -220,17 +234,11 @@ Thank you for choosing Glow Haven! ✨
     setLoading(true)
 
     try {
-      const token = localStorage.getItem('glowHavenToken')
-      if (!token) {
+      if (!user) {
         alert('Please login to place an order')
-        navigate('/login')
+        navigate('/login', { state: { from: { pathname: '/checkout' } } })
         return
       }
-
-      const subtotal = totalPrice
-      const shipping = discountedSubtotal > 1000 ? 0 : 50
-      const tax = 0
-      const total = discountedSubtotal + shipping + tax
 
       // 1. Create order in database
       const orderData = {
@@ -238,8 +246,10 @@ Thank you for choosing Glow Haven! ✨
           product: item.id,
           quantity: item.quantity,
           color: item.color ? {
+            colorId: item.color.colorId || item.color.id || '',
             name: item.color.name,
-            hex: item.color.hex
+            hex: item.color.hex,
+            img: item.color.img || item.img
           } : null
         })),
         shippingAddress: {
@@ -252,26 +262,16 @@ Thank you for choosing Glow Haven! ✨
           phone: formData.phone
         },
         paymentMethod: 'WhatsApp Order',
-        subtotal: subtotal,
-        shippingCost: shipping,
-        tax: tax,
-        total: total,
         promoCode: appliedPromo ? appliedPromo.code : undefined,
         notes: formData.orderNotes || 'Order placed via WhatsApp'
       }
 
       // console.log('📦 Creating order:', orderData)
 
-      const response = await fetch(`${API_URL}/orders`, {
+      const data = await apiRequest('/orders', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify(orderData)
+        body: orderData
       })
-
-      const data = await response.json()
       // console.log('✅ Order response:', data)
 
       if (!data.success) {
@@ -491,7 +491,7 @@ Thank you for choosing Glow Haven! ✨
                   </>
                 ) : (
                   <>
-                    <span className="material-symbols-outlined">whatsapp</span>
+                    <span className="material-symbols-outlined flex-shrink-0">chat</span>
                     Place Order via WhatsApp
                   </>
                 )}
@@ -511,12 +511,18 @@ Thank you for choosing Glow Haven! ✨
 
             <div className="space-y-3 max-h-60 overflow-y-auto mb-4">
               {items.map((item) => (
-                <div key={item.id} className="flex items-center gap-3 py-2 border-b border-outline-variant/30">
+                <div key={getCartItemKey(item)} className="flex items-center gap-3 py-2 border-b border-outline-variant/30">
                   <div className="w-12 h-12 rounded-lg overflow-hidden bg-secondary-container flex-shrink-0">
                     <img className="w-full h-full object-cover" src={item.img} alt={item.name} />
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-semibold truncate">{item.name}</p>
+                    {item.color && (
+                      <p className="text-[11px] text-on-surface-variant truncate">
+                        {item.color.name} • {item.color.hex}
+                        {item.color.colorId ? ` • ID: ${item.color.colorId}` : ''}
+                      </p>
+                    )}
                     <p className="text-xs text-on-surface-variant">Qty: {item.quantity}</p>
                   </div>
                   <p className="text-sm font-semibold">₹{(item.price * item.quantity).toFixed(2)}</p>

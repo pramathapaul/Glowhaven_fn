@@ -39,13 +39,13 @@ const Hero = () => {
 
           <div className="flex flex-wrap gap-4">
             <Link
-              to="/shop"
+              to="/cosmetics"
               className="rounded-full flex-1 min-w-[180px] bg-[#7b5455] text-white py-4 px-6 font-label-caps text-label-caps uppercase tracking-widest hover:bg-[transparent] hover:border-[#7b5455] hover:border hover:text-[#7b5455] transition-all duration-300 text-center"
             >
               Explore Collection
             </Link>
             <Link
-              to="/shop?category=Serums"
+              to="/cosmetics?category=Serums"
               className="rounded-full  flex-1 min-w-[180px] border border-[#7b5455] text-[#7b5455] py-4 px-6 font-label-caps text-label-caps uppercase tracking-widest hover:bg-[#7b5455] hover:text-white transition-all duration-300 text-center"
             >
               Best Sellers

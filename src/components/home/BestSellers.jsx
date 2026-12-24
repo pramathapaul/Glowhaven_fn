@@ -68,7 +68,7 @@ const BestSellers = () => {
             </h2>
             <p className="text-[#504444] mt-1">Most loved products by our community</p>
           </div>
-          <Link to="/shop" className="font-label-caps text-label-caps text-[#7b5455] border-b border-[#7b5455] pb-1">
+          <Link to="/cosmetics" className="font-label-caps text-label-caps text-[#7b5455] border-b border-[#7b5455] pb-1">
             View All →
           </Link>
         </div>

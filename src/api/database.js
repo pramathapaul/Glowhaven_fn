@@ -1,15 +1,5 @@
 // src/api/database.js
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
-
-// Helper to handle API responses
-const handleResponse = async (response) => {
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ message: 'Network error' }))
-    throw new Error(error.message || `HTTP error! status: ${response.status}`)
-  }
-  const data = await response.json()
-  return data
-}
+import { apiRequest } from './http'
 
 // Normalize product to always have an id field
 const normalizeProduct = (product) => {
@@ -25,368 +15,166 @@ const normalizeProducts = (products) => {
   return products.map(p => normalizeProduct(p)).filter(p => p !== null)
 }
 
+const withPagination = (items, payload) => {
+  const pagination = payload?.pagination && typeof payload.pagination === 'object'
+    ? payload.pagination
+    : null
+  items.pagination = pagination
+  return items
+}
+
+const listFromResponse = (data) => {
+  if (Array.isArray(data)) return data
+  if (data && Array.isArray(data.data)) return data.data
+  return []
+}
+
 export const api = {
-  // ==================== PRODUCTS ====================
-  
-  // Get all products with filters
   getProducts: async (params = {}) => {
-    try {
-      const query = new URLSearchParams(params).toString()
-      const url = `${API_URL}/products${query ? `?${query}` : ''}`
-      // console.log('🔄 Fetching products from:', url)
-      
-      const response = await fetch(url)
-      const data = await handleResponse(response)
-      // console.log('✅ Products response:', data)
-      
-      // The API returns { success: true, data: [...], pagination: {...} }
-      if (data.success && Array.isArray(data.data)) {
-        return normalizeProducts(data.data)
-      }
-      return normalizeProducts(data.data || data)
-    } catch (error) {
-      // console.error('❌ Error fetching products:', error)
-      throw error
-    }
+    const query = new URLSearchParams(params).toString()
+    const data = await apiRequest(`/products${query ? `?${query}` : ''}`)
+    return withPagination(normalizeProducts(listFromResponse(data)), data)
   },
 
-  // Get single product
   getProduct: async (id) => {
-    try {
-      // console.log('🔍 Fetching product with ID:', id)
-      const response = await fetch(`${API_URL}/products/${id}`)
-      const data = await handleResponse(response)
-      const product = data.data || data
-      return normalizeProduct(product)
-    } catch (error) {
-      console.error('❌ Error fetching product:', error)
-      throw error
-    }
+    const data = await apiRequest(`/products/${id}`)
+    return normalizeProduct(data?.data || data)
   },
 
-  // Get products by category
-  getProductsByCategory: async (category) => {
-    try {
-      const response = await fetch(`${API_URL}/products/category/${category}`)
-      const data = await handleResponse(response)
-      return normalizeProducts(data.data || data)
-    } catch (error) {
-      console.error('❌ Error fetching products by category:', error)
-      throw error
-    }
+  getProductsByCategory: async (category, params = {}) => {
+    const query = new URLSearchParams(params).toString()
+    const data = await apiRequest(`/products/category/${encodeURIComponent(category)}${query ? `?${query}` : ''}`)
+    return withPagination(normalizeProducts(listFromResponse(data)), data)
   },
 
-  // Search products
-  searchProducts: async (query) => {
-    try {
-      const response = await fetch(`${API_URL}/products?search=${encodeURIComponent(query)}`)
-      const data = await handleResponse(response)
-      return normalizeProducts(data.data || data)
-    } catch (error) {
-      console.error('❌ Error searching products:', error)
-      throw error
-    }
+  searchProducts: async (query, params = {}) => {
+    const data = await api.getProducts({ ...params, search: query })
+    return data
   },
 
-  // Get featured products
-  getFeaturedProducts: async () => {
-    try {
-      const response = await fetch(`${API_URL}/products/featured`)
-      const data = await handleResponse(response)
-      return normalizeProducts(data.data || data)
-    } catch (error) {
-      console.error('❌ Error fetching featured products:', error)
-      throw error
-    }
+  getFeaturedProducts: async (params = {}) => {
+    const query = new URLSearchParams(params).toString()
+    const data = await apiRequest(`/products/featured${query ? `?${query}` : ''}`)
+    return normalizeProducts(listFromResponse(data))
   },
 
-  // Get categories that have active products
-  getCategories: async () => {
-    try {
-      const response = await fetch(`${API_URL}/products/categories`)
-      const data = await handleResponse(response)
-      return data.data || data
-    } catch (error) {
-      console.error('❌ Error fetching categories:', error)
-      throw error
-    }
+  getCategories: async (params = {}) => {
+    const query = new URLSearchParams(params).toString()
+    const data = await apiRequest(`/products/categories${query ? `?${query}` : ''}`)
+    return data?.data || data
   },
 
-  // Admin: Create product
   createProduct: async (productData) => {
-    try {
-      const token = localStorage.getItem('glowHavenToken')
-      const response = await fetch(`${API_URL}/products`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': token ? `Bearer ${token}` : '',
-        },
-        body: JSON.stringify(productData),
-      })
-      const data = await handleResponse(response)
-      return normalizeProduct(data.data || data)
-    } catch (error) {
-      console.error('❌ Error creating product:', error)
-      throw error
-    }
+    const data = await apiRequest('/products', {
+      method: 'POST',
+      body: productData
+    })
+    return normalizeProduct(data?.data || data)
   },
 
-  // Admin: Update product
   updateProduct: async (id, productData) => {
-    try {
-      const token = localStorage.getItem('glowHavenToken')
-      const response = await fetch(`${API_URL}/products/${id}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': token ? `Bearer ${token}` : '',
-        },
-        body: JSON.stringify(productData),
-      })
-      const data = await handleResponse(response)
-      return normalizeProduct(data.data || data)
-    } catch (error) {
-      console.error('❌ Error updating product:', error)
-      throw error
-    }
+    const data = await apiRequest(`/products/${id}`, {
+      method: 'PUT',
+      body: productData
+    })
+    return normalizeProduct(data?.data || data)
   },
 
-  // Admin: Delete product
   deleteProduct: async (id) => {
-    try {
-      const token = localStorage.getItem('glowHavenToken')
-      const response = await fetch(`${API_URL}/products/${id}`, {
-        method: 'DELETE',
-        headers: {
-          'Authorization': token ? `Bearer ${token}` : '',
-        },
-      })
-      return await handleResponse(response)
-    } catch (error) {
-      console.error('❌ Error deleting product:', error)
-      throw error
-    }
+    return apiRequest(`/products/${id}`, { method: 'DELETE' })
   },
 
-  // ==================== ORDERS ====================
-
-  // Create order
   createOrder: async (orderData) => {
-    try {
-      const token = localStorage.getItem('glowHavenToken')
-      const response = await fetch(`${API_URL}/orders`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': token ? `Bearer ${token}` : '',
-        },
-        body: JSON.stringify(orderData),
-      })
-      return await handleResponse(response)
-    } catch (error) {
-      console.error('❌ Error creating order:', error)
-      throw error
-    }
+    return apiRequest('/orders', {
+      method: 'POST',
+      body: orderData
+    })
   },
 
-  // Get user orders
-  getUserOrders: async () => {
-    try {
-      const token = localStorage.getItem('glowHavenToken')
-      const response = await fetch(`${API_URL}/orders/my-orders`, {
-        headers: {
-          'Authorization': token ? `Bearer ${token}` : '',
-        },
-      })
-      const data = await handleResponse(response)
-      return data.data || data
-    } catch (error) {
-      console.error('❌ Error fetching user orders:', error)
-      throw error
-    }
+  getUserOrders: async (params = {}) => {
+    const query = new URLSearchParams(params).toString()
+    const data = await apiRequest(`/orders/my-orders${query ? `?${query}` : ''}`)
+    return withPagination(Array.isArray(data?.data) ? data.data : [], data)
   },
 
-  // Get single order
   getOrder: async (orderId) => {
-    try {
-      const token = localStorage.getItem('glowHavenToken')
-      const response = await fetch(`${API_URL}/orders/${orderId}`, {
-        headers: {
-          'Authorization': token ? `Bearer ${token}` : '',
-        },
-      })
-      const data = await handleResponse(response)
-      return data.data || data
-    } catch (error) {
-      console.error('❌ Error fetching order:', error)
-      throw error
-    }
+    const data = await apiRequest(`/orders/${orderId}`)
+    return data?.data || data
   },
 
-  // ==================== AUTHENTICATION ====================
-
-  // Login user
   login: async (email, password) => {
-    try {
-      const response = await fetch(`${API_URL}/users/login`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ email, password }),
-      })
-      const data = await handleResponse(response)
-      if (data.token) {
-        localStorage.setItem('glowHavenToken', data.token)
-        localStorage.setItem('glowHavenUser', JSON.stringify(data.data))
-      }
-      return data
-    } catch (error) {
-      console.error('❌ Error logging in:', error)
-      throw error
-    }
+    return apiRequest('/users/login', {
+      method: 'POST',
+      body: { email, password }
+    })
   },
 
-  // Register user
+  adminLogin: async (email, password) => {
+    return apiRequest('/users/admin-login', {
+      method: 'POST',
+      body: { email, password }
+    })
+  },
+
   register: async (userData) => {
-    try {
-      const response = await fetch(`${API_URL}/users/register`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(userData),
-      })
-      const data = await handleResponse(response)
-      if (data.token) {
-        localStorage.setItem('glowHavenToken', data.token)
-        localStorage.setItem('glowHavenUser', JSON.stringify(data.data))
-      }
-      return data
-    } catch (error) {
-      console.error('❌ Error registering user:', error)
-      throw error
-    }
+    return apiRequest('/users/register', {
+      method: 'POST',
+      body: userData
+    })
   },
 
-  // Get current user
+  exchangeGoogleCode: async (code) => {
+    return apiRequest('/auth/google/exchange', {
+      method: 'POST',
+      body: { code },
+      skipAuthRefresh: true
+    })
+  },
+
   getCurrentUser: async () => {
-    try {
-      const token = localStorage.getItem('glowHavenToken')
-      if (!token) throw new Error('No token found')
-      const response = await fetch(`${API_URL}/users/me`, {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-        },
-      })
-      const data = await handleResponse(response)
-      return data.data || data
-    } catch (error) {
-      console.error('❌ Error fetching current user:', error)
-      throw error
-    }
+    const data = await apiRequest('/users/me')
+    return data?.data || data
   },
 
-  // Update user profile
   updateProfile: async (profileData) => {
-    try {
-      const token = localStorage.getItem('glowHavenToken')
-      const response = await fetch(`${API_URL}/users/me`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`,
-        },
-        body: JSON.stringify(profileData),
-      })
-      return await handleResponse(response)
-    } catch (error) {
-      console.error('❌ Error updating profile:', error)
-      throw error
-    }
+    return apiRequest('/users/me', {
+      method: 'PUT',
+      body: profileData
+    })
   },
 
-  // Change password
   changePassword: async (currentPassword, newPassword) => {
-    try {
-      const token = localStorage.getItem('glowHavenToken')
-      const response = await fetch(`${API_URL}/users/change-password`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`,
-        },
-        body: JSON.stringify({ currentPassword, newPassword }),
-      })
-      return await handleResponse(response)
-    } catch (error) {
-      console.error('❌ Error changing password:', error)
-      throw error
-    }
+    return apiRequest('/users/change-password', {
+      method: 'PUT',
+      body: { currentPassword, newPassword }
+    })
   },
 
-  // Logout
-  logout: () => {
-    localStorage.removeItem('glowHavenToken')
-    localStorage.removeItem('glowHavenUser')
+  logout: async () => {
+    return apiRequest('/auth/logout', {
+      method: 'POST',
+      skipAuthRefresh: true
+    })
   },
 
-  // ==================== ADMIN ====================
-
-  // Admin: Get all orders
   getAllOrders: async (params = {}) => {
-    try {
-      const token = localStorage.getItem('glowHavenToken')
-      const query = new URLSearchParams(params).toString()
-      const response = await fetch(`${API_URL}/orders${query ? `?${query}` : ''}`, {
-        headers: {
-          'Authorization': token ? `Bearer ${token}` : '',
-        },
-      })
-      const data = await handleResponse(response)
-      return data.data || data
-    } catch (error) {
-      console.error('❌ Error fetching all orders:', error)
-      throw error
-    }
+    const query = new URLSearchParams(params).toString()
+    const data = await apiRequest(`/orders${query ? `?${query}` : ''}`)
+    return data?.data || data
   },
 
-  // Admin: Update order status
   updateOrderStatus: async (orderId, status) => {
-    try {
-      const token = localStorage.getItem('glowHavenToken')
-      const response = await fetch(`${API_URL}/orders/${orderId}/status`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': token ? `Bearer ${token}` : '',
-        },
-        body: JSON.stringify({ status }),
-      })
-      return await handleResponse(response)
-    } catch (error) {
-      console.error('❌ Error updating order status:', error)
-      throw error
-    }
+    return apiRequest(`/orders/${orderId}/status`, {
+      method: 'PUT',
+      body: { status }
+    })
   },
 
-  // Admin: Get all users
-  getAllUsers: async () => {
-    try {
-      const token = localStorage.getItem('glowHavenToken')
-      const response = await fetch(`${API_URL}/users`, {
-        headers: {
-          'Authorization': token ? `Bearer ${token}` : '',
-        },
-      })
-      const data = await handleResponse(response)
-      return data.data || data
-    } catch (error) {
-      console.error('❌ Error fetching all users:', error)
-      throw error
-    }
-  },
+  getAllUsers: async (params = {}) => {
+    const query = new URLSearchParams(params).toString()
+    const data = await apiRequest(`/users${query ? `?${query}` : ''}`)
+    return withPagination(Array.isArray(data?.data) ? data.data : [], data)
+  }
 }
 
 export default api

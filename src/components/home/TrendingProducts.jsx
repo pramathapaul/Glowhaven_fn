@@ -53,7 +53,7 @@ const TrendingProducts = () => {
           <h2 className="font-playfair text-[32px] text-[#1c1b1b]">Trending Now</h2>
           <p className="text-[#504444] text-sm">Most popular picks this week</p>
         </div>
-        <Link to="/shop" className="font-label-caps text-label-caps text-[#7b5455] border-b border-[#7b5455] pb-1">
+        <Link to="/cosmetics" className="font-label-caps text-label-caps text-[#7b5455] border-b border-[#7b5455] pb-1">
           View All →
         </Link>
       </div>

@@ -1,9 +1,10 @@
 import React, { useState } from 'react'
 import { useAuth } from '../contexts/AuthContext'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 
 const ProfilePage = () => {
   const { user, logout, updateProfile, changePassword } = useAuth()
+  const navigate = useNavigate()
   const [isEditing, setIsEditing] = useState(false)
   const [isChangingPassword, setIsChangingPassword] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -80,9 +81,10 @@ const ProfilePage = () => {
     
     try {
       await changePassword(passwordData.currentPassword, passwordData.newPassword)
-      setMessage({ type: 'success', text: 'Password changed successfully!' })
+      setMessage({ type: 'success', text: 'Password changed successfully! Please sign in again.' })
       setIsChangingPassword(false)
       setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' })
+      navigate('/login', { replace: true })
     } catch (error) {
       setMessage({ type: 'error', text: error.message || 'Failed to change password' })
     } finally {

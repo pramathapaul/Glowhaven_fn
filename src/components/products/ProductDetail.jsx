@@ -2,11 +2,15 @@ import React, { useState, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { api } from '../../api/database'
 import { useCart } from '../../contexts/CartContext'
+import ProductCard from './ProductCard'
+import { DEPARTMENT_BASE_PATHS, DEPARTMENT_LABELS, getProductDepartment } from '../../constants/categories'
 
 const ProductDetail = () => {
   const { id } = useParams()
   const [product, setProduct] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [related, setRelated] = useState([])
+  const [relatedLoading, setRelatedLoading] = useState(false)
   const [quantity, setQuantity] = useState(1)
   const [selectedImage, setSelectedImage] = useState(0)
   const [selectedColor, setSelectedColor] = useState(null)
@@ -64,10 +68,23 @@ const ProductDetail = () => {
   }
 
   useEffect(() => {
+    let cancelled = false
+
     const loadProduct = async () => {
+      setLoading(true)
+      setProduct(null)
+      setRelated([])
+      setRelatedLoading(false)
+      setSelectedColor(null)
+      setSelectedColorIndex(0)
+      setSelectedImage(0)
+      setQuantity(1)
+      window.scrollTo(0, 0)
+
       try {
         // console.log('🔍 Loading product with ID:', id)
         const data = await api.getProduct(id)
+        if (cancelled) return
         // console.log('📦 Product loaded:', data)
 
         if (data) {
@@ -79,16 +96,41 @@ const ProductDetail = () => {
             setSelectedColor(data.colors[0])
             setSelectedColorIndex(0)
           }
+
+          // Load other products from the same category
+          setRelatedLoading(true)
+          try {
+            const sameCategory = await api.getProducts({
+              category: data.category,
+              department: getProductDepartment(data),
+              limit: 5
+            })
+            if (cancelled) return
+            const currentId = String(data._id || data.id || id)
+            const others = (Array.isArray(sameCategory) ? sameCategory : [])
+              .filter(p => String(p._id || p.id) !== currentId)
+            setRelated(others.slice(0, 4))
+          } catch (relatedError) {
+            console.error('Error loading related products:', relatedError)
+            if (!cancelled) setRelated([])
+          } finally {
+            if (!cancelled) setRelatedLoading(false)
+          }
         }
       } catch (error) {
         console.error('Error loading product:', error)
-        setProduct(null)
+        if (!cancelled) setProduct(null)
       } finally {
-        setLoading(false)
+        if (!cancelled) setLoading(false)
       }
     }
+
     if (id) {
       loadProduct()
+    }
+
+    return () => {
+      cancelled = true
     }
   }, [id])
 
@@ -100,15 +142,20 @@ const ProductDetail = () => {
 
   const handleAddToCart = () => {
     if (product) {
-      // If product has colors and a color is selected, include color info
+      const selectedColorId = selectedColor
+        ? (selectedColor.colorId || selectedColor._id || '')
+        : ''
+
       const cartItem = {
         id: product._id || product.id,
-        name: selectedColor ? `${product.name} - ${selectedColor.name}` : product.name,
+        name: product.name,
         price: getColorPrice().price,
         img: selectedColor ? selectedColor.img : product.img,
         color: selectedColor ? {
+          colorId: selectedColorId,
           name: selectedColor.name,
-          hex: selectedColor.hex
+          hex: selectedColor.hex,
+          img: selectedColor.img
         } : null
       }
 
@@ -122,6 +169,9 @@ const ProductDetail = () => {
     }
   }
 
+  const department = getProductDepartment(product)
+  const basePath = DEPARTMENT_BASE_PATHS[department]
+  const departmentLabel = DEPARTMENT_LABELS[department]
   const discountPercent = getColorPrice().discount
   const currentPrice = getColorPrice().price
   const currentMrp = getColorPrice().mrp
@@ -155,8 +205,8 @@ const ProductDetail = () => {
         <span className="material-symbols-outlined text-6xl text-outline mb-4 block">error</span>
         <h2 className="font-playfair text-headline-md">Product Not Found</h2>
         <p className="text-on-surface-variant mt-2">The product you're looking for doesn't exist.</p>
-        <Link to="/shop" className="inline-block mt-6 bg-primary text-on-primary px-8 py-3 rounded-full font-label-caps text-label-caps hover:bg-on-background transition-colors">
-          Return to Shop
+        <Link to={basePath} className="inline-block mt-6 bg-primary text-on-primary px-8 py-3 rounded-full font-label-caps text-label-caps hover:bg-on-background transition-colors">
+          Return to {departmentLabel}
         </Link>
       </div>
     )
@@ -166,9 +216,9 @@ const ProductDetail = () => {
     <div className="max-w-container-max mx-auto px-margin-mobile md:px-margin-desktop pt-32 pb-stack-xl">
       {/* Breadcrumb */}
       <nav className="flex items-center gap-2 mb-stack-lg text-on-secondary-fixed-variant font-label-caps">
-        <Link to="/shop" className="hover:text-primary transition-colors">Shop</Link>
+        <Link to={basePath} className="hover:text-primary transition-colors">{departmentLabel}</Link>
         <span className="material-symbols-outlined text-[12px]">chevron_right</span>
-        <Link to={`/shop?category=${product.category}`} className="hover:text-primary transition-colors">{product.category}</Link>
+        <Link to={`${basePath}?category=${encodeURIComponent(product.category)}`} className="hover:text-primary transition-colors">{product.category}</Link>
         <span className="material-symbols-outlined text-[12px]">chevron_right</span>
         <span className="text-primary">{product.name}</span>
       </nav>
@@ -270,7 +320,7 @@ const ProductDetail = () => {
               <div className="flex flex-wrap gap-3">
                 {product.colors.map((color, index) => (
                   <button
-                    key={index}
+                    key={color.colorId || color._id || index}
                     onClick={() => handleColorSelect(color, index)}
                     className={`group flex items-center gap-2 px-3 py-2 rounded-lg border-2 transition-all ${selectedColorIndex === index
                         ? 'border-primary bg-primary-container/20'
@@ -286,6 +336,7 @@ const ProductDetail = () => {
                       }`}>
                       {color.name}
                     </span>
+                    <span className="text-[10px] text-outline font-mono">{color.hex}</span>
                     {/* Stock indicator */}
                     {color.stock <= 0 && (
                       <span className="text-xs text-red-500">(Out of Stock)</span>
@@ -323,10 +374,17 @@ const ProductDetail = () => {
                   }`}
               >
                 {currentStock > 0 ? (
-                  <>
-                    Add to Bag
-                    <span className="material-symbols-outlined">shopping_bag</span>
-                  </>
+                  addedToCart ? (
+                    <>
+                      Bagged It Beautifully
+                      <span className="material-symbols-outlined">check_circle</span>
+                    </>
+                  ) : (
+                    <>
+                      Add to Bag
+                      <span className="material-symbols-outlined">shopping_bag</span>
+                    </>
+                  )
                 ) : (
                   'Out of Stock'
                 )}
@@ -377,6 +435,48 @@ const ProductDetail = () => {
           </div>
         </div>
       </div>
+
+      {/* Related Products (same category) */}
+      {(relatedLoading || related.length > 0) && (
+        <section className="mt-20 pt-12 border-t border-outline-variant">
+          <div className="flex justify-between items-end mb-6">
+            <div className="flex flex-col gap-2">
+              <span className="font-label-caps text-label-caps text-[#7b5455] tracking-[0.3em] flex items-center gap-2">
+                <span className="w-6 h-0.5 bg-[#7b5455]"></span>
+                MORE FROM {product.category.toUpperCase()}
+              </span>
+              <h2 className="font-playfair text-[32px] text-[#1c1b1b]">You May Also Like</h2>
+              <p className="text-[#504444] text-sm">
+                More {product.category.toLowerCase()} picks from our collection
+              </p>
+            </div>
+            <Link
+              to={`${basePath}?category=${encodeURIComponent(product.category)}`}
+              className="font-label-caps text-label-caps text-[#7b5455] border-b border-[#7b5455] pb-1"
+            >
+              View All →
+            </Link>
+          </div>
+
+          {relatedLoading ? (
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+              {[1, 2, 3, 4].map(i => (
+                <div key={i} className="animate-pulse">
+                  <div className="aspect-square bg-secondary-container rounded-2xl mb-stack-md"></div>
+                  <div className="h-4 bg-secondary-container rounded w-3/4 mb-2"></div>
+                  <div className="h-3 bg-secondary-container rounded w-1/2"></div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+              {related.map((relatedProduct) => (
+                <ProductCard key={relatedProduct._id || relatedProduct.id} product={relatedProduct} />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
     </div>
   )
 }

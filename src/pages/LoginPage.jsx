@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { useNavigate, Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
-import { useGoogleLogin } from '@react-oauth/google'
-import { API_URL } from '../api/config'
+import { OAUTH_START_URL } from '../api/config'
 
 const LoginPage = () => {
   const [isLogin, setIsLogin] = useState(true)
@@ -34,17 +33,16 @@ const LoginPage = () => {
     }
   }, [user, navigate, from])
 
-  // Google Login Handler
-  const googleLogin = useGoogleLogin({
-    onSuccess: (response) => {
-      // Redirect to backend Google OAuth
-      window.location.href = `${API_URL}/auth/google`
-    },
-    onError: (error) => {
-      console.error('Google login error:', error)
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get('error') === 'google_auth_failed') {
       setErrors({ general: 'Google login failed. Please try again.' })
     }
-  })
+  }, [location.search])
+
+  // Redirect to backend Google OAuth
+  const googleLogin = () => {
+    window.location.assign(OAUTH_START_URL)
+  }
 
   const handleChange = (e) => {
     const { name, value } = e.target
@@ -293,7 +291,8 @@ const LoginPage = () => {
 
           {/* Google Login Button */}
           <button
-            onClick={() => googleLogin()}
+            type="button"
+            onClick={googleLogin}
             className="w-full flex items-center justify-center gap-3 border border-outline-variant py-3 rounded-full hover:bg-surface-container transition-colors"
           >
             <svg className="w-5 h-5" viewBox="0 0 48 48">
